@@ -6,7 +6,7 @@ const startingLives = 6;
 const pointsPerHit = 100;
 const tablesPanel = get('tables-panel');
 const answer = get('answer');
-const fullscreenButton = get('fullscreen-button');
+const fullscreenButtons = document.querySelectorAll('[data-fullscreen]');
 const fullscreenRoot = document.documentElement;
 const enterFullscreen = document.fullscreenEnabled && fullscreenRoot.requestFullscreen
   || document.webkitFullscreenEnabled && fullscreenRoot.webkitRequestFullscreen;
@@ -73,6 +73,7 @@ function updateTablePicker() {
 function openTables() {
   setTableOptions();
   stopMotion();
+  factRacers.pause();
   tablesPanel.showModal();
 }
 
@@ -88,16 +89,21 @@ function startWithSelectedTables(event) {
   }
   tablesPanel.close();
   startMission();
-  get('battle-stats').focus();
+  factRacers.reset();
+  get(get('race').hidden ? 'battle-stats' : 'race-stats').focus();
 }
 
-for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = digit;
-  button.addEventListener('click', () => enterDigit(digit));
-  keypad.append(button);
+function populateKeypad(container, onDigit) {
+  for (const digit of '1234567890') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = digit;
+    button.addEventListener('click', () => onDigit(digit));
+    container.append(button);
+  }
 }
+
+populateKeypad(keypad, enterDigit);
 
 function isFullscreen() {
   return (document.fullscreenElement || document.webkitFullscreenElement) === fullscreenRoot;
@@ -123,39 +129,45 @@ async function requestGameFullscreen() {
 
 function updateFullscreenButton() {
   const label = isFullscreen() ? 'Exit fullscreen' : 'Enter fullscreen';
-  fullscreenButton.setAttribute('aria-label', label);
-  fullscreenButton.title = label;
-  if (isFullscreen() && location.hash !== '#play') leaveFullscreen();
+  for (const button of fullscreenButtons) {
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  if (isFullscreen() && !['#play', '#race'].includes(location.hash)) leaveFullscreen();
 }
 
 function showRoute() {
-  const route = ['play', 'progress'].includes(location.hash.slice(1))
+  const route = ['play', 'race', 'progress'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'hub';
 
-  for (const page of ['hub', 'play', 'progress']) {
+  const isGame = route === 'play' || route === 'race';
+  for (const page of ['hub', 'play', 'race', 'progress']) {
     get(page).hidden = page !== route;
   }
   for (const page of ['hub', 'progress']) {
     const link = get(`nav-${page}`);
-    if (page === route || (page === 'hub' && route === 'play')) {
+    if (page === route || (page === 'hub' && isGame)) {
       link.setAttribute('aria-current', 'page');
     } else {
       link.removeAttribute('aria-current');
     }
   }
 
-  document.body.classList.toggle('in-battle', route === 'play');
-  document.querySelector('.bar').inert = route === 'play';
+  document.body.classList.toggle('in-battle', isGame);
+  document.querySelector('.bar').inert = isGame;
+  if (tablesPanel.open) tablesPanel.close();
+  if (route !== 'play') stopMotion();
+  if (route !== 'race') factRacers.pause();
   if (route === 'progress') renderProgress();
   if (route === 'play') {
     if (!roundStarted) startMission();
     const focusTarget = !hintPanel.hidden ? 'resume' : lives ? 'battle-stats' : 'replay';
     get(focusTarget).focus();
     startMotion();
+  } else if (route === 'race') {
+    factRacers.show();
   } else {
-    if (tablesPanel.open) tablesPanel.close();
-    stopMotion();
     leaveFullscreen();
     get(route).querySelector('h1').focus();
   }
@@ -353,14 +365,10 @@ function showHint() {
   get('resume').focus();
 }
 
-function recordAnswer({ fact, hadHelp }) {
+function recordPractice(fact, hadHelp) {
   const record = progress[fact.key] ?? { independent: 0, practiced: 0 };
   record.practiced++;
-  if (hadHelp) {
-    review.set(fact.key, resolved + 3);
-  } else {
-    record.independent++;
-  }
+  if (!hadHelp) record.independent++;
   progress[fact.key] = record;
   try {
     localStorage.setItem(storageKey, JSON.stringify(progress));
@@ -392,7 +400,8 @@ function hitMonster(lane, target) {
   fireLaser(target);
   target.element.remove();
   targets.delete(lane);
-  recordAnswer(target);
+  recordPractice(target.fact, target.hadHelp);
+  if (target.hadHelp) review.set(target.fact.key, resolved + 3);
   resolved++;
   score += pointsPerHit;
   setDigits();
@@ -446,8 +455,12 @@ get('replay').addEventListener('click', () => {
   get('battle-stats').focus();
 });
 get('tables-button').addEventListener('click', openTables);
+get('race-tables').addEventListener('click', openTables);
 get('close-tables').addEventListener('click', () => tablesPanel.close());
-tablesPanel.addEventListener('close', startMotion);
+tablesPanel.addEventListener('close', () => {
+  startMotion();
+  factRacers.resume();
+});
 get('table-picker').addEventListener('change', updateTablePicker);
 get('all-tables').addEventListener('click', () => {
   const selectAll = tableOptions.some((checkbox) => !checkbox.checked);
@@ -465,17 +478,19 @@ document.addEventListener('keydown', (event) => {
     setDigits(digits.slice(0, -1));
   }
 });
-fullscreenButton.hidden = !enterFullscreen;
-fullscreenButton.addEventListener('click', () => {
-  if (isFullscreen()) {
-    leaveFullscreen();
-  } else {
-    requestGameFullscreen();
-  }
-});
+for (const button of fullscreenButtons) {
+  button.hidden = !enterFullscreen;
+  button.addEventListener('click', () => {
+    if (isFullscreen()) {
+      leaveFullscreen();
+    } else {
+      requestGameFullscreen();
+    }
+  });
+}
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
-for (const link of document.querySelectorAll('a[href="#play"]')) {
+for (const link of document.querySelectorAll('a[href="#play"], a[href="#race"]')) {
   link.addEventListener('click', (event) => {
     if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       requestGameFullscreen();
@@ -483,4 +498,3 @@ for (const link of document.querySelectorAll('a[href="#play"]')) {
   });
 }
 window.addEventListener('hashchange', showRoute);
-showRoute();

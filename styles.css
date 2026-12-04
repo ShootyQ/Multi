@@ -36,7 +36,7 @@ h1{font-size:clamp(38px,5vw,58px);font-weight:850;letter-spacing:-.055em;line-he
 .secondary{background:#272040;border-color:#3b305a;color:#eadcff}
 .collection{margin-top:26px}
 .collection h2{font-size:25px;letter-spacing:-.025em;margin-bottom:12px}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .card{min-height:134px;padding:15px;border:1px solid var(--line);border-radius:15px;background:var(--panel);display:grid;grid-template-rows:auto 1fr auto;gap:7px}
 .card.live{border-color:#744bb8;background:#211637}
 .card.live:hover{background:#30204e}
@@ -94,6 +94,25 @@ body.in-battle{overflow:hidden}
 .table-actions button{padding:6px 10px}
 .table-actions button:disabled{opacity:.5;cursor:default}
 .battle-actions{display:flex;gap:5px;align-items:center}
-.battle-actions #fullscreen-button{width:34px;height:34px;padding:0;font-family:system-ui,sans-serif;font-size:21px;line-height:1}
 :fullscreen .battle{height:100%}
 :-webkit-full-screen .battle{height:100%}
+.racer-card .racing{background:#704221}
+.battle-actions .fullscreen-toggle{width:34px;height:34px;padding:0;font:21px/1 system-ui,sans-serif}
+.battle-hud #race-tables{padding:6px 10px}
+.race{background:#111923}
+.race-hud,.race-controls{background:#141c29;border-color:#354559}
+.race-stats{display:flex;align-items:center;gap:clamp(8px,4vw,22px);white-space:nowrap}
+.race-stats strong{color:#ffda75}
+.race-course{position:relative;min-width:0;min-height:0;overflow:hidden;background:#183d34}
+#race-track{display:block;width:100%;height:100%}
+.race-meter{position:absolute;top:8px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:#0f1926;color:#eaf2f9;font-size:13px;font-weight:700}
+.race-meter meter{width:72px}
+.race-meter meter::-webkit-meter-optimum-value{background:#f7c249}
+.race-answer-row{display:grid;grid-template-columns:1.45fr 1fr auto;align-items:center;gap:7px;width:min(100%,375px);margin:auto}
+#race-question{font-size:clamp(23px,5vw,33px);font-weight:800;white-space:nowrap}
+#race-answer{min-height:34px;border:1px solid #607187;border-radius:9px;background:#101725;color:#ffda75;font-size:22px;font-weight:800}
+#race-clear{padding:4px 8px}
+#race-feedback{font-size:13px;color:#d6e3ee;min-height:1.4em;margin:4px 0}
+.race-controls .keypad button{background:#24374b;border-color:#47617d}
+.race-controls .keypad button:hover,.race-controls .keypad button:active{background:#395674}
+@media(max-width:360px){.battle-hud{padding-inline:7px}.battle-actions{gap:3px}.battle-hud #race-tables{padding-inline:6px}}

@@ -6,6 +6,7 @@
 <title>Multiply Arcade</title>
 <link rel="stylesheet" href="styles.css">
 <script src="game.js" defer></script>
+<script src="racers.js" defer></script>
 </head>
 <body>
 <header class="bar"><div class="shell nav">
@@ -22,6 +23,7 @@
       <h2 id="collection-title">Choose a game</h2>
       <div class="cards">
         <a class="card live" href="#play"><span class="icon space">🚀</span><span class="card-name">Earth Defense</span><span class="status">Play now <span aria-hidden="true">→</span></span></a>
+        <a class="card live racer-card" href="#race"><span class="icon racing">🏎️</span><span class="card-name">Fact Racers</span><span class="status">Play now <span aria-hidden="true">→</span></span></a>
         <article class="card"><span class="icon detective">🔎</span><span class="card-name">Multiplication Detective</span><span class="status">Coming soon</span></article>
         <article class="card"><span class="icon garden">🌻</span><span class="card-name">Garden of Giants</span><span class="status">Coming soon</span></article>
         <article class="card"><span class="icon potion">🧪</span><span class="card-name">Potion Kitchen</span><span class="status">Coming soon</span></article>
@@ -37,7 +39,7 @@
       </div>
       <div class="battle-actions">
         <button type="button" id="tables-button" class="secondary" aria-controls="tables-panel">Tables</button>
-        <button type="button" id="fullscreen-button" class="secondary" aria-label="Enter fullscreen" title="Enter fullscreen" hidden><span aria-hidden="true">⛶</span></button>
+        <button type="button" id="fullscreen-button" class="secondary fullscreen-toggle" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen" hidden><span aria-hidden="true">⛶</span></button>
       </div>
     </div>
     <div class="arena">
@@ -68,7 +70,41 @@
       <p id="feedback" role="status" aria-live="polite">Type an answer to hit a monster.</p>
       <div id="keypad" class="keypad" aria-label="Number pad"></div>
     </div>
-    <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">
+  </section>
+  <section id="race" class="battle race" aria-label="Fact Racers" hidden>
+    <div class="battle-hud race-hud">
+      <a class="back" href="#hub" aria-label="Back to game hub">← Hub</a>
+      <div class="race-stats" id="race-stats" tabindex="-1">
+        <span id="race-lap">Lap 1 / 2</span>
+        <strong id="race-place">1st / 5</strong>
+      </div>
+      <div class="battle-actions">
+        <button type="button" id="race-tables" class="secondary" aria-controls="tables-panel">Tables</button>
+        <button type="button" class="secondary fullscreen-toggle" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen" hidden><span aria-hidden="true">⛶</span></button>
+      </div>
+    </div>
+    <div class="race-course">
+      <canvas id="race-track" role="img" aria-label="Top-down circuit with a yellow player car racing four rivals"></canvas>
+      <div class="race-meter"><label for="race-speed">Speed</label><meter id="race-speed" min="0" max="1" value="0"></meter></div>
+      <div class="battle-overlay" id="race-result" hidden>
+        <div class="battle-dialog">
+          <h2>Race finished!</h2>
+          <p id="race-summary" role="status"></p>
+          <button type="button" class="primary" id="race-replay">Race again</button>
+        </div>
+      </div>
+    </div>
+    <div class="battle-controls race-controls">
+      <div class="race-answer-row">
+        <span id="race-question" aria-live="polite"></span>
+        <output id="race-answer" aria-label="Race answer">—</output>
+        <button type="button" class="secondary" id="race-clear">Clear</button>
+      </div>
+      <p id="race-feedback" role="status">Answer to start racing.</p>
+      <div id="race-keypad" class="keypad" aria-label="Race number pad"></div>
+    </div>
+  </section>
+  <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">
       <form id="tables-form">
         <h2 id="tables-title">Choose times tables</h2>
         <fieldset class="table-picker" id="table-picker">
@@ -81,8 +117,7 @@
           <button type="submit" class="primary">Start new round</button>
         </div>
       </form>
-    </dialog>
-  </section>
+  </dialog>
   <section id="progress" hidden>
     <a class="back" href="#hub">← Game hub</a>
     <div class="intro"><h1>My <span class="accent">progress</span></h1><p>Each square lights up after two correct answers without a hint. Progress is saved on this browser.</p></div>
