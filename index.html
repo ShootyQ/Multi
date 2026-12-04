@@ -31,12 +31,15 @@
   <section id="play" class="battle" aria-label="Earth Defense" hidden>
     <div class="battle-hud">
       <a class="back" href="#hub" aria-label="Back to game hub">← Hub</a>
-      <div id="wave"></div>
-      <select id="table" aria-label="Practice times table"><option value="0">All tables</option></select>
+      <div class="battle-stats" id="battle-stats" tabindex="-1">
+        <span>Score <strong id="score">0</strong></span>
+        <span>♥ <strong id="lives" aria-label="6 lives remaining">6</strong></span>
+      </div>
+      <button type="button" id="tables-button" class="secondary" aria-controls="tables-panel">Tables</button>
     </div>
     <div class="arena">
       <div id="monsters" class="monsters" aria-label="Incoming multiplication monsters"></div>
-      <div class="shield" aria-hidden="true"></div>
+      <div class="shield" id="shield" aria-hidden="true"></div>
       <div class="ship" id="ship" aria-hidden="true">🚀</div>
       <div class="battle-overlay" id="hint-panel" hidden>
         <div class="battle-dialog" role="dialog" aria-labelledby="hint-title">
@@ -47,8 +50,8 @@
       </div>
       <div class="battle-overlay" id="result" hidden>
         <div class="battle-dialog">
-          <h2>Earth is safe!</h2>
-          <p>You cleared three waves of monsters.</p>
+          <h2>Game over</h2>
+          <p id="final-score"></p>
           <button class="primary" id="replay">Play again</button>
         </div>
       </div>
@@ -62,6 +65,20 @@
       <p id="feedback" role="status" aria-live="polite">Type an answer to hit a monster.</p>
       <div id="keypad" class="keypad" aria-label="Number pad"></div>
     </div>
+    <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">
+      <form id="tables-form">
+        <h2 id="tables-title">Choose times tables</h2>
+        <fieldset class="table-picker" id="table-picker">
+          <legend>Pick one or more.</legend>
+        </fieldset>
+        <p id="table-message" role="status"></p>
+        <div class="table-actions">
+          <button type="button" class="secondary" id="all-tables">Select all</button>
+          <button type="button" class="secondary" id="close-tables">Cancel</button>
+          <button type="submit" class="primary">Start new round</button>
+        </div>
+      </form>
+    </dialog>
   </section>
   <section id="progress" hidden>
     <a class="back" href="#hub">← Game hub</a>

@@ -2,10 +2,9 @@ const get = (id) => document.getElementById(id);
 const numbers = Array.from({ length: 12 }, (_, index) => index + 1);
 const allFacts = numbers.flatMap((a) => numbers.map((b) => ({ a, b, key: `${a}x${b}` })));
 const storageKey = 'multiply-arcade-progress-v1';
-const waveSize = 4;
-const waveCount = 3;
-const missionSize = waveSize * waveCount;
-const tableSelect = get('table');
+const startingLives = 6;
+const pointsPerHit = 100;
+const tablesPanel = get('tables-panel');
 const answer = get('answer');
 
 let progress = {};
@@ -21,16 +20,70 @@ const review = new Map();
 const targets = new Map();
 const keypad = get('keypad');
 const hintPanel = get('hint-panel');
-let cleared = 0;
-let spawned = 0;
+let selectedTables = new Set(numbers);
+let lives = startingLives;
+let score = 0;
+let resolved = 0;
+let roundStarted = false;
+let nextLane = 0;
+let nextSpawn = 0;
 let recent = [];
 let digits = '';
 let frame;
 let lastFrame;
 let battleTime = 0;
 
-for (const number of numbers) {
-  tableSelect.add(new Option(`${number} times table`, number));
+try {
+  const savedTables = JSON.parse(localStorage.getItem('multiply-arcade-tables')) ?? [];
+  const validTables = numbers.filter((number) => savedTables.includes(number));
+  if (validTables.length) selectedTables = new Set(validTables);
+} catch {
+  // Use all tables when preferences are unavailable.
+}
+
+const tableOptions = numbers.map((number) => {
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.value = number;
+  label.append(checkbox, `${number}s`);
+  get('table-picker').append(label);
+  return checkbox;
+});
+
+function setTableOptions() {
+  for (const checkbox of tableOptions) {
+    checkbox.checked = selectedTables.has(Number(checkbox.value));
+  }
+  updateTablePicker();
+}
+
+function updateTablePicker() {
+  const checked = tableOptions.filter((checkbox) => checkbox.checked).length;
+  get('all-tables').textContent = checked === numbers.length ? 'Clear all' : 'Select all';
+  get('table-message').textContent = checked ? '' : 'Choose at least one table.';
+  get('tables-form').querySelector('[type=submit]').disabled = !checked;
+}
+
+function openTables() {
+  setTableOptions();
+  stopMotion();
+  tablesPanel.showModal();
+}
+
+function startWithSelectedTables(event) {
+  event.preventDefault();
+  const chosen = tableOptions.filter((checkbox) => checkbox.checked).map(({ value }) => Number(value));
+  if (!chosen.length) return;
+  selectedTables = new Set(chosen);
+  try {
+    localStorage.setItem('multiply-arcade-tables', JSON.stringify(chosen));
+  } catch {
+    // The selection still works for this session.
+  }
+  tablesPanel.close();
+  startMission();
+  get('battle-stats').focus();
 }
 
 for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
@@ -62,31 +115,28 @@ function showRoute() {
   document.querySelector('.bar').inert = route === 'play';
   if (route === 'progress') renderProgress();
   if (route === 'play') {
-    if (!spawned) startMission();
-    if (hintPanel.hidden) {
-      get('wave').focus();
-    } else {
-      get('resume').focus();
-    }
+    if (!roundStarted) startMission();
+    const focusTarget = !hintPanel.hidden ? 'resume' : lives ? 'battle-stats' : 'replay';
+    get(focusTarget).focus();
     startMotion();
   } else {
+    if (tablesPanel.open) tablesPanel.close();
     stopMotion();
     get(route).querySelector('h1').focus();
   }
 }
 
 function pickFact() {
-  const table = Number(tableSelect.value);
   const active = [...targets.values()].map(({ product }) => product);
   // Keep products distinct and prevent 12 from firing while typing 120.
   const pool = allFacts.filter(({ a, b }) => {
     const product = String(a * b);
-    return (!table || a === table)
+    return selectedTables.has(a)
       && active.every((other) => !other.startsWith(product) && !product.startsWith(other));
   });
   const fresh = pool.filter(({ key }) => !recent.includes(key));
   const choices = fresh.length ? fresh : pool;
-  const due = choices.find(({ key }) => review.has(key) && review.get(key) <= cleared);
+  const due = choices.find(({ key }) => review.has(key) && review.get(key) <= resolved);
   if (due) {
     review.delete(due.key);
     return due;
@@ -115,34 +165,58 @@ function spawnMonster(lane) {
   monsters.append(element);
   targets.set(lane, {
     fact, element, product: String(fact.a * fact.b), hadHelp: false,
-    born: battleTime,
+    distance: 0,
   });
   recent = [...recent.slice(-2), fact.key];
-  spawned++;
 }
 
-function positionMonsters() {
+function spawnNext() {
+  for (let offset = 0; offset < lanes; offset++) {
+    const lane = (nextLane + offset) % lanes;
+    if (!targets.has(lane)) {
+      spawnMonster(lane);
+      nextLane = (lane + 1) % lanes;
+      const difficulty = Math.min(battleTime / 90000, 1);
+      nextSpawn = battleTime + 3700 - difficulty * 2050;
+      return;
+    }
+  }
+}
+
+function positionMonsters(step = 0) {
   const height = monsters.clientHeight;
   const width = monsters.clientWidth;
+  const difficulty = Math.min(battleTime / 90000, 1);
+  const descentTime = 12500 - difficulty * 7900;
   for (const [lane, target] of targets) {
-    const elapsed = battleTime - target.born;
+    target.distance += step / descentTime;
     const drift = Math.sin(battleTime / 950) * width * .033;
     const x = width * (lane + .5) / lanes + drift - target.element.offsetWidth / 2;
-    const limit = Math.max(4, height * .85 - target.element.offsetHeight - 5);
-    const y = Math.min(limit, 5 + lane * 8 + elapsed / 14000 * height);
+    const limit = Math.max(4, height * .85 - target.element.offsetHeight);
+    const y = Math.min(target.distance, 1) * limit;
     target.element.style.transform = `translate(${x}px, ${y}px)`;
+    if (target.distance >= 1) {
+      takeDamage(lane, target);
+      if (!lives) break;
+    }
   }
 }
 
 function tick(now) {
-  battleTime += Math.min(now - (lastFrame ?? now), 50);
+  const step = Math.min(now - (lastFrame ?? now), 50);
+  battleTime += step;
   lastFrame = now;
-  positionMonsters();
+  positionMonsters(step);
+  if (!lives) return;
+  if (battleTime >= nextSpawn && targets.size < lanes) {
+    spawnNext();
+    positionMonsters();
+  }
   frame = requestAnimationFrame(tick);
 }
 
 function startMotion() {
-  if (frame === undefined && hintPanel.hidden && targets.size && !get('play').hidden) {
+  if (frame === undefined && hintPanel.hidden && !tablesPanel.open && lives && !get('play').hidden) {
     frame = requestAnimationFrame(tick);
   }
 }
@@ -153,17 +227,33 @@ function stopMotion() {
   lastFrame = undefined;
 }
 
-function renderWave() {
-  const wave = Math.min(Math.floor(cleared / waveSize) + 1, waveCount);
-  const remaining = waveSize - cleared % waveSize;
-  get('wave').textContent = cleared === missionSize
-    ? 'Mission complete'
-    : `Wave ${wave}/${waveCount} · ${remaining} left`;
+function renderStats() {
+  get('score').textContent = score;
+  get('lives').textContent = lives;
+  get('lives').setAttribute('aria-label', `${lives} lives remaining`);
 }
 
-function startWave() {
-  for (let lane = 0; lane < lanes; lane++) spawnMonster(lane);
-  positionMonsters();
+function takeDamage(lane, target) {
+  target.element.remove();
+  targets.delete(lane);
+  resolved++;
+  lives--;
+  review.set(target.fact.key, resolved + 3);
+  if (![...targets.values()].some(({ product }) => product.startsWith(digits))) setDigits();
+  renderStats();
+  const shield = get('shield');
+  shield.getAnimations().forEach((animation) => animation.cancel());
+  shield.animate([{ background: '#ff818c', boxShadow: '0 0 20px 4px #f24563' }, {}], 300);
+  const { a, b } = target.fact;
+  get('feedback').textContent = `${a} × ${b} = ${target.product}. Earth took a hit!`;
+
+  if (!lives) {
+    stopMotion();
+    setControls(false);
+    get('final-score').textContent = `Final score: ${score}`;
+    get('result').hidden = false;
+    get('replay').focus();
+  }
 }
 
 function setDigits(value = '') {
@@ -181,8 +271,12 @@ function startMission() {
   stopMotion();
   targets.clear();
   monsters.replaceChildren();
-  cleared = 0;
-  spawned = 0;
+  roundStarted = true;
+  lives = startingLives;
+  score = 0;
+  resolved = 0;
+  nextLane = 0;
+  nextSpawn = 0;
   battleTime = 0;
   recent = [];
   for (const key of review.keys()) review.set(key, 2);
@@ -191,13 +285,14 @@ function startMission() {
   setDigits();
   setControls(true);
   get('feedback').textContent = 'Type the answer on any monster.';
-  renderWave();
-  startWave();
+  renderStats();
+  spawnNext();
+  positionMonsters();
   startMotion();
 }
 
 function showHint() {
-  const target = [...targets.values()].sort((first, second) => first.born - second.born)[0];
+  const target = [...targets.values()].sort((first, second) => second.distance - first.distance)[0];
   if (!target) return;
 
   target.hadHelp = true;
@@ -227,7 +322,7 @@ function recordAnswer({ fact, hadHelp }) {
   const record = progress[fact.key] ?? { independent: 0, practiced: 0 };
   record.practiced++;
   if (hadHelp) {
-    review.set(fact.key, cleared + 3);
+    review.set(fact.key, resolved + 3);
   } else {
     record.independent++;
   }
@@ -263,27 +358,16 @@ function hitMonster(lane, target) {
   target.element.remove();
   targets.delete(lane);
   recordAnswer(target);
-  cleared++;
+  resolved++;
+  score += pointsPerHit;
   setDigits();
-  renderWave();
+  renderStats();
   const { a, b } = target.fact;
   get('feedback').textContent = `${a} × ${b} = ${target.product}. Direct hit!`;
-
-  if (cleared === missionSize) {
-    stopMotion();
-    setControls(false);
-    get('result').hidden = false;
-    get('replay').focus();
-  } else if (!targets.size) {
-    startWave();
-  } else if (spawned % waveSize) {
-    spawnMonster(lane);
-    positionMonsters();
-  }
 }
 
 function enterDigit(digit) {
-  if (!targets.size || !hintPanel.hidden) return;
+  if (!lives || !targets.size || !hintPanel.hidden || tablesPanel.open) return;
   const value = digits + digit;
   const match = [...targets].find(([, target]) => target.product === value);
   if (match) {
@@ -313,7 +397,6 @@ function renderProgress() {
   get('mastery').textContent = `${mastered} of 144 squares lit up`;
 }
 
-get('wave').tabIndex = -1;
 for (const heading of document.querySelectorAll('main h1')) heading.tabIndex = -1;
 get('hint-button').addEventListener('click', showHint);
 get('resume').addEventListener('click', () => {
@@ -325,14 +408,20 @@ get('resume').addEventListener('click', () => {
 get('clear').addEventListener('click', () => setDigits());
 get('replay').addEventListener('click', () => {
   startMission();
-  get('wave').focus();
+  get('battle-stats').focus();
 });
-tableSelect.addEventListener('change', () => {
-  startMission();
-  get('wave').focus();
+get('tables-button').addEventListener('click', openTables);
+get('close-tables').addEventListener('click', () => tablesPanel.close());
+tablesPanel.addEventListener('close', startMotion);
+get('table-picker').addEventListener('change', updateTablePicker);
+get('all-tables').addEventListener('click', () => {
+  const selectAll = tableOptions.some((checkbox) => !checkbox.checked);
+  for (const checkbox of tableOptions) checkbox.checked = selectAll;
+  updateTablePicker();
 });
+get('tables-form').addEventListener('submit', startWithSelectedTables);
 document.addEventListener('keydown', (event) => {
-  if (get('play').hidden || event.target === tableSelect || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (get('play').hidden || tablesPanel.open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^[0-9]$/.test(event.key)) {
     event.preventDefault();
     if (!event.repeat) enterDigit(event.key);
