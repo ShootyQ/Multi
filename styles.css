@@ -93,3 +93,7 @@ body.in-battle{overflow:hidden}
 .table-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:9px}
 .table-actions button{padding:6px 10px}
 .table-actions button:disabled{opacity:.5;cursor:default}
+.battle-actions{display:flex;gap:5px;align-items:center}
+.battle-actions #fullscreen-button{width:34px;height:34px;padding:0;font-family:system-ui,sans-serif;font-size:21px;line-height:1}
+:fullscreen .battle{height:100%}
+:-webkit-full-screen .battle{height:100%}

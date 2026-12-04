@@ -6,6 +6,11 @@ const startingLives = 6;
 const pointsPerHit = 100;
 const tablesPanel = get('tables-panel');
 const answer = get('answer');
+const fullscreenButton = get('fullscreen-button');
+const fullscreenRoot = document.documentElement;
+const enterFullscreen = document.fullscreenEnabled && fullscreenRoot.requestFullscreen
+  || document.webkitFullscreenEnabled && fullscreenRoot.webkitRequestFullscreen;
+const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
 
 let progress = {};
 try {
@@ -94,6 +99,35 @@ for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
   keypad.append(button);
 }
 
+function isFullscreen() {
+  return (document.fullscreenElement || document.webkitFullscreenElement) === fullscreenRoot;
+}
+
+async function leaveFullscreen() {
+  if (!isFullscreen() || !exitFullscreen) return;
+  try {
+    await exitFullscreen.call(document);
+  } catch {
+    // The browser may have already exited fullscreen.
+  }
+}
+
+async function requestGameFullscreen() {
+  if (!enterFullscreen || isFullscreen()) return;
+  try {
+    await enterFullscreen.call(fullscreenRoot);
+  } catch {
+    // Keep the game playable in its viewport layout if the browser denies fullscreen.
+  }
+}
+
+function updateFullscreenButton() {
+  const label = isFullscreen() ? 'Exit fullscreen' : 'Enter fullscreen';
+  fullscreenButton.setAttribute('aria-label', label);
+  fullscreenButton.title = label;
+  if (isFullscreen() && location.hash !== '#play') leaveFullscreen();
+}
+
 function showRoute() {
   const route = ['play', 'progress'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
@@ -122,6 +156,7 @@ function showRoute() {
   } else {
     if (tablesPanel.open) tablesPanel.close();
     stopMotion();
+    leaveFullscreen();
     get(route).querySelector('h1').focus();
   }
 }
@@ -430,5 +465,22 @@ document.addEventListener('keydown', (event) => {
     setDigits(digits.slice(0, -1));
   }
 });
+fullscreenButton.hidden = !enterFullscreen;
+fullscreenButton.addEventListener('click', () => {
+  if (isFullscreen()) {
+    leaveFullscreen();
+  } else {
+    requestGameFullscreen();
+  }
+});
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+for (const link of document.querySelectorAll('a[href="#play"]')) {
+  link.addEventListener('click', (event) => {
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      requestGameFullscreen();
+    }
+  });
+}
 window.addEventListener('hashchange', showRoute);
 showRoute();
