@@ -24,6 +24,8 @@ const factRacers = (() => {
   let previousFrame;
   let elapsed;
   let speed;
+  let round = 1;
+  let rivalPaceMultiplier = 1;
   let finishers;
   let correct;
   let question;
@@ -210,7 +212,7 @@ const factRacers = (() => {
       const crossed = [];
       for (const car of [player, ...rivals]) {
         if (finishers.includes(car)) continue;
-        const pace = car === player ? speed : car.pace * (1 + .14 * Math.sin(elapsed * .75 + car.phase));
+        const pace = car === player ? speed : car.pace * rivalPaceMultiplier * (1 + .14 * Math.sin(elapsed * .75 + car.phase));
         const start = car.position;
         car.position = Math.min(lapCount, start + pace * delta);
         if (car.position === lapCount) crossed.push({ car, fraction: (lapCount - start) / pace });
@@ -286,6 +288,7 @@ const factRacers = (() => {
     player.position = 0;
     rivals.forEach((rival, index) => { rival.position = -.018 - index * .009; });
     get('race-result').hidden = true;
+    get('race-round').textContent = `Round ${round}`;
     get('race-feedback').textContent = 'Your first correct answer starts the race.';
     setControls(true);
     nextQuestion();
@@ -336,6 +339,9 @@ const factRacers = (() => {
   populateKeypad(pad, enterDigit);
   get('race-clear').addEventListener('click', () => setDigits());
   get('race-replay').addEventListener('click', () => {
+    round++;
+    // Keep later rivals within reach of the player's maximum boost.
+    rivalPaceMultiplier = 1 + .75 * (1 - .84 ** (round - 1));
     reset();
     get('race-stats').focus();
   });

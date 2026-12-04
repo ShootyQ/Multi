@@ -45,7 +45,7 @@ h1{font-size:clamp(38px,5vw,58px);font-weight:850;letter-spacing:-.055em;line-he
 .card-name{font-weight:700;align-self:end}.status{font-size:13px;color:var(--muted)}.live .status{color:#d5b7ff}
 .back{display:inline-block;margin-bottom:18px}
 .battle{position:fixed;inset:0;width:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(110px,1fr) auto;background:#0b0a19;z-index:2;overflow:auto}
-.battle-hud{z-index:1;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:#151129;border-bottom:1px solid var(--line);font-weight:700;font-size:clamp(13px,3.7vw,17px)}
+.battle-hud{z-index:1;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(8px + max(env(safe-area-inset-top,0px),var(--fullscreen-top,0px))) max(var(--hud-side,12px),env(safe-area-inset-right,0px)) 8px max(var(--hud-side,12px),env(safe-area-inset-left,0px));background:#151129;border-bottom:1px solid var(--line);font-weight:700;font-size:clamp(13px,3.7vw,17px)}
 .battle-hud .back{margin:0;white-space:nowrap}
 select{color:var(--white);border:1px solid #534371;border-radius:9px;background:#100d20;padding:6px;font:inherit}
 .arena{position:relative;overflow:hidden;background:#130e2b url('earth-defense.jpg') 70% center/cover}
@@ -65,7 +65,7 @@ select{color:var(--white);border:1px solid #534371;border-radius:9px;background:
 .battle-dialog p{margin:5px 0 9px;color:var(--muted)}
 .array{display:grid;gap:2px;width:max-content;margin:5px auto}
 .dot{width:clamp(4px,1dvh,8px);height:clamp(4px,1dvh,8px);background:#be94ff;border-radius:50%}
-.battle-controls{background:#141028;padding:6px 12px max(8px,env(safe-area-inset-bottom));text-align:center}
+.battle-controls{background:#141028;padding:6px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));text-align:center}
 .answer-row,.keypad{width:min(100%,375px);margin:auto;display:grid;gap:5px}
 .answer-row{grid-template-columns:1fr 1.35fr 1fr}
 .answer-row button{padding:4px 8px}
@@ -115,4 +115,12 @@ body.in-battle{overflow:hidden}
 #race-feedback{font-size:13px;color:#d6e3ee;min-height:1.4em;margin:4px 0}
 .race-controls .keypad button{background:#24374b;border-color:#47617d}
 .race-controls .keypad button:hover,.race-controls .keypad button:active{background:#395674}
-@media(max-width:360px){.battle-hud{padding-inline:7px}.battle-actions{gap:3px}.battle-hud #race-tables{padding-inline:6px}}
+@media(max-width:360px){.battle-hud{--hud-side:7px}.battle-actions{gap:3px}.battle-hud #race-tables{padding-inline:6px}}
+
+.bar{padding-top:env(safe-area-inset-top,0px)}
+.race-meter #race-round{padding-right:8px;border-right:1px solid #576679;white-space:nowrap;color:#ffda75}
+@media (orientation:portrait) and (pointer:coarse){
+  /* Some phone browsers report zero safe-area insets in native fullscreen. */
+  :fullscreen .battle{--fullscreen-top:48px}
+  :-webkit-full-screen .battle{--fullscreen-top:48px}
+}
