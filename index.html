@@ -16,7 +16,7 @@
   <section id="hub">
     <div class="intro"><h1>Game <span class="accent">hub</span></h1><p>Play your way through the 1–12 times tables.</p></div>
     <section class="hero">
-      <div class="hero-copy"><div class="tag"><span></span> Ready to play</div><h2>Earth<br>Defense</h2><p>Incoming asteroids! Solve multiplication facts to power your ship and protect Earth.</p><a class="primary" href="#play">▶ &nbsp; Play Earth Defense</a></div>
+      <div class="hero-copy"><div class="tag"><span></span> Ready to play</div><h2>Earth<br>Defense</h2><p>Incoming space monsters! Solve the facts on their ships to blast them away and protect Earth.</p><a class="primary" href="#play">▶ &nbsp; Play Earth Defense</a></div>
     </section>
     <section class="collection" aria-labelledby="collection-title">
       <h2 id="collection-title">Choose a game</h2>
@@ -28,24 +28,39 @@
       </div>
     </section>
   </section>
-  <section id="play" hidden>
-    <a class="back" href="#hub">← Game hub</a>
-    <div class="game-heading"><h1>Earth <span class="accent">Defense</span></h1><label for="table">Practice <select id="table"><option value="0">All tables</option></select></label></div>
-    <div class="game-layout">
-      <div class="arena" aria-hidden="true"><div class="wave" id="wave"></div><div class="asteroids" id="asteroids"></div><div class="ship" id="ship">🚀</div></div>
-      <div class="console">
-        <div id="challenge">
-          <form id="answer-form">
-            <label for="answer" id="problem"></label>
-            <input id="answer" aria-label="Your answer" placeholder="?" inputmode="numeric" autocomplete="off" maxlength="3" pattern="[0-9]{1,3}" required>
-            <button class="primary" id="fire" type="submit">Fire!</button>
-          </form>
-          <button class="secondary" id="hint-button" type="button">Show a hint</button>
-          <div id="hint" hidden></div>
+  <section id="play" class="battle" aria-label="Earth Defense" hidden>
+    <div class="battle-hud">
+      <a class="back" href="#hub" aria-label="Back to game hub">← Hub</a>
+      <div id="wave"></div>
+      <select id="table" aria-label="Practice times table"><option value="0">All tables</option></select>
+    </div>
+    <div class="arena">
+      <div id="monsters" class="monsters" aria-label="Incoming multiplication monsters"></div>
+      <div class="shield" aria-hidden="true"></div>
+      <div class="ship" id="ship" aria-hidden="true">🚀</div>
+      <div class="battle-overlay" id="hint-panel" hidden>
+        <div class="battle-dialog" role="dialog" aria-labelledby="hint-title">
+          <h2 id="hint-title">Hint</h2>
+          <div id="hint"></div>
+          <button class="primary" id="resume">Back to battle</button>
         </div>
-        <div id="result" hidden><h2>Earth is safe!</h2><p>You cleared three waves of asteroids.</p><button class="primary" id="replay">Play again</button></div>
-        <p id="feedback" role="status" aria-live="polite"></p>
       </div>
+      <div class="battle-overlay" id="result" hidden>
+        <div class="battle-dialog">
+          <h2>Earth is safe!</h2>
+          <p>You cleared three waves of monsters.</p>
+          <button class="primary" id="replay">Play again</button>
+        </div>
+      </div>
+    </div>
+    <div class="battle-controls">
+      <div class="answer-row">
+        <button class="secondary" id="hint-button" type="button" aria-controls="hint-panel">Hint</button>
+        <output id="answer" aria-label="Your answer">—</output>
+        <button class="secondary" id="clear" type="button">Clear</button>
+      </div>
+      <p id="feedback" role="status" aria-live="polite">Type an answer to hit a monster.</p>
+      <div id="keypad" class="keypad" aria-label="Number pad"></div>
     </div>
   </section>
   <section id="progress" hidden>

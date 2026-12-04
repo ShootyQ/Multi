@@ -15,14 +15,30 @@ try {
   // The game still works if storage is unavailable.
 }
 
-let fact;
+const lanes = 3;
+const monsters = get('monsters');
+const review = new Map();
+const targets = new Map();
+const keypad = get('keypad');
+const hintPanel = get('hint-panel');
 let cleared = 0;
-let hadHelp = false;
+let spawned = 0;
 let recent = [];
-let review = new Map();
+let digits = '';
+let frame;
+let lastFrame;
+let battleTime = 0;
 
 for (const number of numbers) {
   tableSelect.add(new Option(`${number} times table`, number));
+}
+
+for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = digit;
+  button.addEventListener('click', () => enterDigit(digit));
+  keypad.append(button);
 }
 
 function showRoute() {
@@ -42,20 +58,41 @@ function showRoute() {
     }
   }
 
+  document.body.classList.toggle('in-battle', route === 'play');
+  document.querySelector('.bar').inert = route === 'play';
   if (route === 'progress') renderProgress();
-  if (route === 'play' && !fact) startMission();
+  if (route === 'play') {
+    if (!spawned) startMission();
+    if (hintPanel.hidden) {
+      get('wave').focus();
+    } else {
+      get('resume').focus();
+    }
+    startMotion();
+  } else {
+    stopMotion();
+    get(route).querySelector('h1').focus();
+  }
 }
 
 function pickFact() {
   const table = Number(tableSelect.value);
-  const pool = allFacts.filter(({ a, key }) => (!table || a === table) && !recent.includes(key));
-  const due = pool.find(({ key }) => review.has(key) && review.get(key) <= cleared);
+  const active = [...targets.values()].map(({ product }) => product);
+  // Keep products distinct and prevent 12 from firing while typing 120.
+  const pool = allFacts.filter(({ a, b }) => {
+    const product = String(a * b);
+    return (!table || a === table)
+      && active.every((other) => !other.startsWith(product) && !product.startsWith(other));
+  });
+  const fresh = pool.filter(({ key }) => !recent.includes(key));
+  const choices = fresh.length ? fresh : pool;
+  const due = choices.find(({ key }) => review.has(key) && review.get(key) <= cleared);
   if (due) {
     review.delete(due.key);
     return due;
   }
 
-  const ranked = pool.map((candidate) => ({
+  const ranked = choices.map((candidate) => ({
     candidate,
     priority: Math.min(progress[candidate.key]?.independent ?? 0, 2) + Math.random() * 2,
   }));
@@ -63,66 +100,130 @@ function pickFact() {
   return ranked[0].candidate;
 }
 
-function nextFact() {
-  fact = pickFact();
-  recent = [...recent.slice(-1), fact.key];
-  hadHelp = false;
-  get('problem').textContent = `${fact.a} × ${fact.b} =`;
-  answer.value = '';
-  get('hint').hidden = true;
-  get('hint-button').setAttribute('aria-expanded', 'false');
+function spawnMonster(lane) {
+  const fact = pickFact();
+  const element = document.createElement('div');
+  element.className = 'monster';
+  const face = document.createElement('span');
+  face.className = 'monster-face';
+  face.setAttribute('aria-hidden', 'true');
+  face.textContent = ['👾', '👽', '🛸'][lane];
+  const label = document.createElement('span');
+  label.className = 'fact-label';
+  label.textContent = `${fact.a} × ${fact.b}`;
+  element.append(face, label);
+  monsters.append(element);
+  targets.set(lane, {
+    fact, element, product: String(fact.a * fact.b), hadHelp: false,
+    born: battleTime,
+  });
+  recent = [...recent.slice(-2), fact.key];
+  spawned++;
 }
 
-function renderArena() {
-  const remaining = cleared === missionSize ? 0 : waveSize - cleared % waveSize;
+function positionMonsters() {
+  const height = monsters.clientHeight;
+  const width = monsters.clientWidth;
+  for (const [lane, target] of targets) {
+    const elapsed = battleTime - target.born;
+    const drift = Math.sin(battleTime / 950) * width * .033;
+    const x = width * (lane + .5) / lanes + drift - target.element.offsetWidth / 2;
+    const limit = Math.max(4, height * .85 - target.element.offsetHeight - 5);
+    const y = Math.min(limit, 5 + lane * 8 + elapsed / 14000 * height);
+    target.element.style.transform = `translate(${x}px, ${y}px)`;
+  }
+}
+
+function tick(now) {
+  battleTime += Math.min(now - (lastFrame ?? now), 50);
+  lastFrame = now;
+  positionMonsters();
+  frame = requestAnimationFrame(tick);
+}
+
+function startMotion() {
+  if (frame === undefined && hintPanel.hidden && targets.size && !get('play').hidden) {
+    frame = requestAnimationFrame(tick);
+  }
+}
+
+function stopMotion() {
+  cancelAnimationFrame(frame);
+  frame = undefined;
+  lastFrame = undefined;
+}
+
+function renderWave() {
   const wave = Math.min(Math.floor(cleared / waveSize) + 1, waveCount);
+  const remaining = waveSize - cleared % waveSize;
   get('wave').textContent = cleared === missionSize
     ? 'Mission complete'
-    : `Wave ${wave} / ${waveCount} · ${remaining} left`;
-  const rocks = Array.from({ length: remaining }, (_, index) => {
-    const rock = document.createElement('span');
-    rock.className = 'asteroid';
-    rock.style.animationDelay = `${index * 120}ms`;
-    rock.textContent = '☄️';
-    return rock;
-  });
-  get('asteroids').replaceChildren(...rocks);
+    : `Wave ${wave}/${waveCount} · ${remaining} left`;
+}
+
+function startWave() {
+  for (let lane = 0; lane < lanes; lane++) spawnMonster(lane);
+  positionMonsters();
+}
+
+function setDigits(value = '') {
+  digits = value;
+  answer.textContent = value || '—';
+}
+
+function setControls(enabled) {
+  for (const button of [...keypad.children, get('clear'), get('hint-button')]) {
+    button.disabled = !enabled;
+  }
 }
 
 function startMission() {
+  stopMotion();
+  targets.clear();
+  monsters.replaceChildren();
   cleared = 0;
+  spawned = 0;
+  battleTime = 0;
   recent = [];
-  // Carry late-wave review facts into the next mission.
   for (const key of review.keys()) review.set(key, 2);
-  get('challenge').hidden = false;
+  hintPanel.hidden = true;
   get('result').hidden = true;
-  get('feedback').textContent = '';
-  renderArena();
-  nextFact();
+  setDigits();
+  setControls(true);
+  get('feedback').textContent = 'Type the answer on any monster.';
+  renderWave();
+  startWave();
+  startMotion();
 }
 
 function showHint() {
-  hadHelp = true;
-  const explanation = document.createElement('div');
-  explanation.textContent = `Count ${fact.a} rows of ${fact.b}. Try adding ${fact.b} for each row.`;
+  const target = [...targets.values()].sort((first, second) => first.born - second.born)[0];
+  if (!target) return;
+
+  target.hadHelp = true;
+  const { a, b } = target.fact;
+  const explanation = document.createElement('p');
+  explanation.textContent = `${a} × ${b}: Count ${a} rows of ${b}.`;
 
   const array = document.createElement('div');
   array.className = 'array';
-  array.style.gridTemplateColumns = `repeat(${fact.b}, 9px)`;
+  array.style.gridTemplateColumns = `repeat(${b}, auto)`;
   array.setAttribute('aria-hidden', 'true');
-  for (let index = 0; index < fact.a * fact.b; index++) {
+  for (let index = 0; index < a * b; index++) {
     const dot = document.createElement('span');
     dot.className = 'dot';
     array.append(dot);
   }
 
-  const hint = get('hint');
-  hint.replaceChildren(explanation, array);
-  hint.hidden = false;
-  get('hint-button').setAttribute('aria-expanded', 'true');
+  stopMotion();
+  get('hint').replaceChildren(explanation, array);
+  hintPanel.hidden = false;
+  setDigits();
+  setControls(false);
+  get('resume').focus();
 }
 
-function recordAnswer() {
+function recordAnswer({ fact, hadHelp }) {
   const record = progress[fact.key] ?? { independent: 0, practiced: 0 };
   record.practiced++;
   if (hadHelp) {
@@ -138,34 +239,61 @@ function recordAnswer() {
   }
 }
 
-function submitAnswer(event) {
-  event.preventDefault();
-  const product = fact.a * fact.b;
-  const feedback = get('feedback');
+function fireLaser(target) {
+  const arena = monsters.getBoundingClientRect();
+  const ship = get('ship').getBoundingClientRect();
+  const enemy = target.element.getBoundingClientRect();
+  const x = ship.left + ship.width / 2 - arena.left;
+  const y = ship.top + ship.height / 3 - arena.top;
+  const dx = enemy.left + enemy.width / 2 - arena.left - x;
+  const dy = enemy.top + enemy.height / 2 - arena.top - y;
+  const laser = document.createElement('span');
+  laser.className = 'laser';
+  laser.setAttribute('aria-hidden', 'true');
+  laser.style.left = `${x}px`;
+  laser.style.bottom = `${arena.height - y}px`;
+  laser.style.height = `${Math.hypot(dx, dy)}px`;
+  laser.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+  monsters.append(laser);
+  laser.addEventListener('animationend', () => laser.remove(), { once: true });
+}
 
-  if (Number(answer.value) !== product) {
-    feedback.textContent = 'Try again. The hint can help you count the groups.';
-    showHint();
-    answer.select();
-    return;
-  }
-
-  recordAnswer();
+function hitMonster(lane, target) {
+  fireLaser(target);
+  target.element.remove();
+  targets.delete(lane);
+  recordAnswer(target);
   cleared++;
-  feedback.textContent = `${fact.a} × ${fact.b} = ${product}. Asteroid cleared!`;
-  const ship = get('ship');
-  ship.classList.remove('launching');
-  requestAnimationFrame(() => ship.classList.add('launching'));
-  renderArena();
+  setDigits();
+  renderWave();
+  const { a, b } = target.fact;
+  get('feedback').textContent = `${a} × ${b} = ${target.product}. Direct hit!`;
 
   if (cleared === missionSize) {
-    get('challenge').hidden = true;
+    stopMotion();
+    setControls(false);
     get('result').hidden = false;
     get('replay').focus();
-    return;
+  } else if (!targets.size) {
+    startWave();
+  } else if (spawned % waveSize) {
+    spawnMonster(lane);
+    positionMonsters();
   }
-  nextFact();
-  answer.focus();
+}
+
+function enterDigit(digit) {
+  if (!targets.size || !hintPanel.hidden) return;
+  const value = digits + digit;
+  const match = [...targets].find(([, target]) => target.product === value);
+  if (match) {
+    hitMonster(...match);
+  } else if ([...targets.values()].some(({ product }) => product.startsWith(value))) {
+    setDigits(value);
+  } else {
+    setDigits();
+    get('feedback').textContent = `No monster matches ${value}. Try again!`;
+  }
 }
 
 function renderProgress() {
@@ -185,13 +313,33 @@ function renderProgress() {
   get('mastery').textContent = `${mastered} of 144 squares lit up`;
 }
 
-get('hint-button').setAttribute('aria-controls', 'hint');
+get('wave').tabIndex = -1;
+for (const heading of document.querySelectorAll('main h1')) heading.tabIndex = -1;
 get('hint-button').addEventListener('click', showHint);
-get('answer-form').addEventListener('submit', submitAnswer);
+get('resume').addEventListener('click', () => {
+  hintPanel.hidden = true;
+  setControls(true);
+  get('hint-button').focus();
+  startMotion();
+});
+get('clear').addEventListener('click', () => setDigits());
 get('replay').addEventListener('click', () => {
   startMission();
-  answer.focus();
+  get('wave').focus();
 });
-tableSelect.addEventListener('change', startMission);
+tableSelect.addEventListener('change', () => {
+  startMission();
+  get('wave').focus();
+});
+document.addEventListener('keydown', (event) => {
+  if (get('play').hidden || event.target === tableSelect || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^[0-9]$/.test(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) enterDigit(event.key);
+  } else if (event.key === 'Backspace' && hintPanel.hidden) {
+    event.preventDefault();
+    setDigits(digits.slice(0, -1));
+  }
+});
 window.addEventListener('hashchange', showRoute);
 showRoute();
