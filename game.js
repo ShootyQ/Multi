@@ -137,12 +137,12 @@ function updateFullscreenButton() {
 }
 
 function showRoute() {
-  const route = ['play', 'race', 'progress'].includes(location.hash.slice(1))
+  const route = ['play', 'race', 'farm', 'progress'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'hub';
 
-  const isGame = route === 'play' || route === 'race';
-  for (const page of ['hub', 'play', 'race', 'progress']) {
+  const isGame = ['play', 'race', 'farm'].includes(route);
+  for (const page of ['hub', 'play', 'race', 'farm', 'progress']) {
     get(page).hidden = page !== route;
   }
   for (const page of ['hub', 'progress']) {
@@ -159,6 +159,7 @@ function showRoute() {
   if (tablesPanel.open) tablesPanel.close();
   if (route !== 'play') stopMotion();
   if (route !== 'race') factRacers.pause();
+  if (route !== 'farm') multiplicationFarm.pause();
   if (route === 'progress') renderProgress();
   if (route === 'play') {
     if (!roundStarted) startMission();
@@ -167,6 +168,9 @@ function showRoute() {
     startMotion();
   } else if (route === 'race') {
     factRacers.show();
+  } else if (route === 'farm') {
+    leaveFullscreen();
+    multiplicationFarm.show();
   } else {
     leaveFullscreen();
     get(route).querySelector('h1').focus();

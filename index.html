@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="styles.css">
 <script src="game.js" defer></script>
 <script src="racers.js" defer></script>
+<script src="farm.js" defer></script>
 </head>
 <body>
 <header class="bar"><div class="shell nav">
@@ -24,6 +25,7 @@
       <div class="cards">
         <a class="card live" href="#play"><span class="icon space">🚀</span><span class="card-name">Earth Defense</span><span class="status">Play now <span aria-hidden="true">→</span></span></a>
         <a class="card live racer-card" href="#race"><span class="icon racing">🏎️</span><span class="card-name">Fact Racers</span><span class="status">Play now <span aria-hidden="true">→</span></span></a>
+        <a class="card live farm-card" href="#farm"><span class="icon farm-icon">🐮</span><span class="card-name">Multiplication Farm</span><span class="status">Play now <span aria-hidden="true">→</span></span></a>
         <article class="card"><span class="icon detective">🔎</span><span class="card-name">Multiplication Detective</span><span class="status">Coming soon</span></article>
         <article class="card"><span class="icon garden">🌻</span><span class="card-name">Garden of Giants</span><span class="status">Coming soon</span></article>
         <article class="card"><span class="icon potion">🧪</span><span class="card-name">Potion Kitchen</span><span class="status">Coming soon</span></article>
@@ -104,6 +106,49 @@
       <div id="race-keypad" class="keypad" aria-label="Race number pad"></div>
     </div>
   </section>
+  <section id="farm" class="battle farm" aria-label="Multiplication Farm" hidden>
+    <div class="battle-hud farm-hud">
+      <a class="back" href="#hub" aria-label="Back to game hub">← Hub</a>
+      <strong id="farm-title" tabindex="-1">Multiplication Farm</strong>
+      <button class="secondary" id="farm-progress-button" type="button">Mastery</button>
+    </div>
+    <div class="farm-world">
+      <div class="farm-horizon" aria-hidden="true"><span>🌳 🏡 🌳</span><span>🌻 🌷 🌻</span></div>
+      <div class="farm-pasture" id="farm-pasture" aria-label="Farm animals"></div>
+      <p class="farm-herd" id="farm-herd"></p>
+      <div class="battle-overlay" id="farm-milestone" hidden>
+        <div class="battle-dialog">
+          <h2 id="farm-milestone-title"></h2>
+          <p id="farm-milestone-text"></p>
+          <button class="primary" id="farm-next-table" type="button">Next table</button>
+          <button class="secondary" id="farm-review" type="button" hidden>Review all tables</button>
+        </div>
+      </div>
+    </div>
+    <div class="battle-controls farm-controls">
+      <div class="farm-answer-row">
+        <span id="farm-question" aria-live="polite"></span>
+        <output id="farm-answer" aria-label="Farm answer">—</output>
+        <button type="button" class="secondary" id="farm-clear">Clear</button>
+        <button type="button" class="primary" id="farm-check">Check</button>
+      </div>
+      <p id="farm-feedback" role="status"></p>
+      <div class="farm-practice-actions">
+        <button type="button" class="secondary" id="farm-hint">Hint</button>
+        <button type="button" class="secondary" id="farm-continue" hidden>Next fact</button>
+        <span id="farm-table-progress"></span>
+      </div>
+      <div id="farm-keypad" class="keypad" aria-label="Farm number pad"></div>
+    </div>
+  </section>
+  <dialog class="battle-dialog" id="farm-progress" aria-labelledby="farm-progress-title">
+    <h2 id="farm-progress-title">Farm mastery</h2>
+    <p>A fact is mastered after 5 unaided correct answers, each under 5 seconds.</p>
+    <label for="farm-table-report">Times table</label>
+    <select id="farm-table-report"></select>
+    <ul id="farm-facts"></ul>
+    <button type="button" class="secondary" id="farm-progress-close">Back to farm</button>
+  </dialog>
   <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">
       <form id="tables-form">
         <h2 id="tables-title">Choose times tables</h2>

@@ -124,3 +124,34 @@ body.in-battle{overflow:hidden}
   :fullscreen .battle{--fullscreen-top:48px}
   :-webkit-full-screen .battle{--fullscreen-top:48px}
 }
+.farm-card .farm-icon{background:#426b50}
+@media(min-width:701px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.farm{background:#1d4337}
+.farm-hud,.farm-controls{background:#182e27;border-color:#426a58}
+.farm-hud .secondary,.farm-controls .secondary{padding:5px 9px;background:#2e4a3d;border-color:#4b7463;color:#f2ffea}
+.farm-hud strong{font-size:clamp(13px,4vw,18px)}
+.farm-world{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto auto;align-items:center;justify-items:center;overflow:auto;background:linear-gradient(#83d0dd 0 28%,#6eab63 28% 100%);color:#142e1f;padding:5px 12px}
+.farm-horizon{font-size:clamp(25px,8dvh,74px);line-height:1;display:flex;flex-direction:column;text-align:center;gap:4px}
+.farm-horizon span+span{font-size:.35em}
+.farm-pasture{width:min(630px,100%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px;background:#6e4e33;border:2px solid #f6d5a2;border-radius:12px}
+.farm-pen{display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(23px,6dvh,58px);border-radius:5px;background:#b8d17d;border:1px dashed #618951;font-size:clamp(17px,4.8dvh,42px);line-height:1}
+.farm-pen:nth-child(even){background:#cadb93}
+.farm-pen strong{font-size:13px;padding:3px 4px;background:#eef3c6;border-radius:6px}
+.farm-pen.earned{animation:farm-earned .32s ease-out}
+@keyframes farm-earned{50%{transform:scale(1.07);background:#fff1a2}}
+.farm-herd{font-weight:800;font-size:14px;margin:4px 0}
+.farm-answer-row,.farm-practice-actions{width:min(100%,410px);display:grid;align-items:center;gap:5px;margin:auto}
+.farm-answer-row{grid-template-columns:1.3fr 1fr auto auto}
+.farm-answer-row button{padding:5px 7px}
+#farm-question{font-size:clamp(18px,5vw,29px);white-space:nowrap;font-weight:800}
+#farm-answer{border:1px solid #719781;background:#10241b;border-radius:8px;padding:3px;font-size:20px;min-height:30px}
+#farm-feedback{font-size:13px;color:#d7f0d8;min-height:1.35em;margin:5px 0}
+.farm-practice-actions{display:flex;justify-content:space-between;margin-bottom:5px;font-size:13px}
+.farm-controls .keypad button{background:#2b493b;border-color:#537b66}
+.farm-controls .keypad button:hover,.farm-controls .keypad button:active{background:#446f59}
+.farm-controls button:disabled{opacity:.5}
+#farm-progress{width:min(410px,calc(100vw - 26px));max-height:calc(100dvh - 28px);color:var(--white)}
+#farm-progress::backdrop{background:#0c211bd9}
+#farm-facts{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;gap:5px;margin:9px 0}
+#farm-facts li{display:flex;justify-content:space-between;gap:4px;padding:4px 6px;background:#2a2148;border-radius:6px}
+#farm-facts .mastered{background:#254c39;color:#e3ffdb}

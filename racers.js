@@ -364,5 +364,3 @@ const factRacers = (() => {
 
   return { show, pause, resume, reset };
 })();
-
-showRoute();
