@@ -292,3 +292,6 @@ body.in-battle{overflow:hidden}
   .race-controls .keypad{grid-column:2;grid-row:1/3}
   #race-question{font-size:clamp(28px,9dvh,42px)}
 }
+
+#farm-auto-check[aria-pressed=true]{background:#406953;border-color:#a0d9a7;color:#f3ffe5}
+#farm-table-progress{margin-left:auto}

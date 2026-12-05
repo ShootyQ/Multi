@@ -4,6 +4,15 @@ const multiplicationFarm = (() => {
   const reportTable = get('farm-table-report');
   const keypad = get('farm-keypad');
   const feedback = get('farm-feedback');
+  const autoCheckButton = get('farm-auto-check');
+  const autoCheckKey = 'multiply-arcade-farm-auto-check';
+  let autoCheck = false;
+  try {
+    autoCheck = localStorage.getItem(autoCheckKey) === 'on';
+  } catch {
+    // Keep manual checking if the preference is unavailable.
+  }
+  autoCheckButton.setAttribute('aria-pressed', String(autoCheck));
   const goal = 5;
   const decorations = new Map([[3, 'Sunflowers'], [6, 'Blue pond'], [9, 'Barn bunting'], [12, 'Golden weather vane']]);
   const speedTarget = 5000;
@@ -166,7 +175,7 @@ const multiplicationFarm = (() => {
     get('farm-title').focus();
   }
 
-  function tick() {
+  function tick(allowRaid = true) {
     const now = performance.now();
     const step = now - lastTick;
     lastTick = now;
@@ -177,7 +186,7 @@ const multiplicationFarm = (() => {
       else updateRaidTimer();
     } else if (mode === 'question') {
       untilRaid = Math.max(0, untilRaid - step);
-      if (!untilRaid) startRaid();
+      if (!untilRaid && allowRaid) startRaid();
     }
   }
 
@@ -248,6 +257,7 @@ const multiplicationFarm = (() => {
       button.disabled = !activeQuestion();
     }
     get('farm-hint').disabled = mode !== 'question';
+    autoCheckButton.hidden = mode !== 'question';
     get('farm-progress-button').disabled = mode === 'raid';
     get('farm-area').disabled = mode === 'raid';
     get('farm-continue').hidden = mode !== 'correction';
@@ -353,6 +363,13 @@ const multiplicationFarm = (() => {
   function enterDigit(digit) {
     if (activeQuestion() && !report.open && !trials.isOpen() && digits.length < 3) {
       setDigits(digits + digit);
+      checkIfComplete();
+    }
+  }
+
+  function checkIfComplete() {
+    if (autoCheck && mode === 'question' && digits === String(question.a * question.b)) {
+      checkAnswer();
     }
   }
 
@@ -362,8 +379,7 @@ const multiplicationFarm = (() => {
       answerRaid();
       return;
     }
-    tick();
-    if (raid) return;
+    tick(false);
     const responseTime = elapsed + (startedAt === undefined ? 0 : performance.now() - startedAt);
     const { a, b, key } = question;
     const product = a * b;
@@ -427,6 +443,16 @@ const multiplicationFarm = (() => {
   populateKeypad(keypad, enterDigit);
   get('farm-clear').addEventListener('click', () => setDigits());
   get('farm-check').addEventListener('click', checkAnswer);
+  autoCheckButton.addEventListener('click', () => {
+    autoCheck = !autoCheck;
+    autoCheckButton.setAttribute('aria-pressed', String(autoCheck));
+    try {
+      localStorage.setItem(autoCheckKey, autoCheck ? 'on' : 'off');
+    } catch {
+      // The toggle still works for this session.
+    }
+    checkIfComplete();
+  });
   get('farm-hint').addEventListener('click', () => {
     assisted = true;
     const { a, b } = question;
