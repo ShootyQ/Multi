@@ -8,6 +8,7 @@ const multiplicationFarm = (() => {
   const decorations = new Map([[3, 'Sunflowers'], [6, 'Blue pond'], [9, 'Barn bunting'], [12, 'Golden weather vane']]);
   const speedTarget = 5000;
   const storage = 'multiply-arcade-farm-v1';
+  const trialRulesVersion = 2;
   let saved = { fast: {}, rewards: 0 };
   try {
     const previous = JSON.parse(localStorage.getItem(storage));
@@ -282,6 +283,7 @@ const multiplicationFarm = (() => {
     isMastered: number => masteredCount(number) === numbers.length,
     getBest: trial => saved.trials?.[trial],
     saveBest(trial, result) {
+      saved.trialRulesVersion = trialRulesVersion;
       (saved.trials ??= {})[trial] = result;
       saveFarm();
     },
@@ -333,6 +335,11 @@ const multiplicationFarm = (() => {
 
   function show() {
     if (mode === undefined) {
+      if (saved.trials && saved.trialRulesVersion !== trialRulesVersion) {
+        delete saved.trials;
+        saved.trialRulesVersion = trialRulesVersion;
+        saveFarm();
+      }
       initAnimalRecords();
       syncDecorations();
       renderFarm();

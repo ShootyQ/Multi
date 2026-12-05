@@ -3,12 +3,13 @@ function createFarmTrials({ isMastered, getBest, saveBest, onOpen, onClose }) {
   const choices = get('trials-choices');
   const pad = get('trials-keypad');
   const targets = [
-    { name: 'Bronze', time: '≤30s', limit: 30000, colors: ['#ffcf9e', '#aa5f42', '#652f38'] },
-    { name: 'Silver', time: '≤24s', limit: 24000, colors: ['#f3fcff', '#9ab6c9', '#405979'] },
-    { name: 'Gold', time: '≤19s', limit: 19000, colors: ['#fff0a2', '#f4b63e', '#965523'] },
-    { name: 'Speed Trophy', time: '<15s', limit: 15000, colors: ['#fff4bf', '#e8a441', '#93492a'] },
+    { name: 'Bronze', limit: 40000, colors: ['#ffcf9e', '#aa5f42', '#652f38'] },
+    { name: 'Silver', limit: 35000, colors: ['#f3fcff', '#9ab6c9', '#405979'] },
+    { name: 'Gold', limit: 30000, colors: ['#fff0a2', '#f4b63e', '#965523'] },
+    { name: 'Speed Trophy', limit: 26000, colors: ['#fff4bf', '#e8a441', '#93492a'] },
   ];
-  const grand = { name: 'Grand Championship Trophy', time: '≤30s', colors: ['#fff8bd', '#ffba49', '#985125'] };
+  const grand = { ...targets[3], name: 'Grand Championship Trophy', colors: ['#fff8bd', '#ffba49', '#985125'] };
+  const mixedTargets = [...targets.slice(0, 3), grand];
   const motifs = ['Seed', 'Sprout', 'Sunflower', 'Bee', 'Apple blossom', 'Water lily', 'Horseshoe', 'Windmill', 'Harvest crown', 'Comet', 'Constellation', 'Star crown'];
   const ribbons = ['#a85539', '#55864c', '#bf7b26', '#c6912e', '#a94c76', '#397b89', '#4762a0', '#7751a0', '#9c4777', '#453a92', '#225a95', '#59378c'];
   const views = ['lobby', 'run', 'result', 'collection'];
@@ -26,8 +27,11 @@ function createFarmTrials({ isMastered, getBest, saveBest, onOpen, onClose }) {
 
   function awardsFor(table, record) {
     if (!record) return [];
-    if (table === 'mixed') return record.ms <= 30000 ? [grand] : [];
-    return targets.filter((target, index) => index === 3 ? record.ms < target.limit : record.ms <= target.limit);
+    return (table === 'mixed' ? mixedTargets : targets).filter(award => record.ms <= award.limit);
+  }
+
+  function targetTime(award) {
+    return `≤${award.limit / 1000}s`;
   }
 
   function hasAwards() {
@@ -78,6 +82,7 @@ function createFarmTrials({ isMastered, getBest, saveBest, onOpen, onClose }) {
   function lobby(message = '', focus = true) {
     showView('lobby', 'Timed Trials');
     get('trials-notice').textContent = message;
+    get('trials-targets').textContent = targets.map(award => `${award.name} ${targetTime(award)}`).join(' · ');
     choices.replaceChildren(...[...numbers, 'mixed'].map(table => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -209,7 +214,7 @@ function createFarmTrials({ isMastered, getBest, saveBest, onOpen, onClose }) {
     const caption = document.createElement('figcaption');
     caption.textContent = award.name;
     const status = document.createElement('small');
-    status.textContent = `${award.time} · ${earned ? 'Earned' : 'Locked'}`;
+    status.textContent = `${targetTime(award)} · ${earned ? 'Earned' : 'Locked'}`;
     slot.append(canvas, caption, status);
     return slot;
   }
@@ -217,8 +222,13 @@ function createFarmTrials({ isMastered, getBest, saveBest, onOpen, onClose }) {
   function collection() {
     showView('collection', 'Trophy Barn');
     const center = get('trials-grand-display');
-    const mixedBest = getBest('mixed');
-    center.replaceChildren(awardSlot('mixed', grand, awardsFor('mixed', mixedBest).length > 0));
+    const championshipAwards = awardsFor('mixed', getBest('mixed'));
+    const title = document.createElement('h3');
+    title.textContent = 'Full Test';
+    const medals = document.createElement('div');
+    medals.className = 'award-row championship-medals';
+    medals.append(...mixedTargets.slice(0, 3).map(award => awardSlot('mixed', award, championshipAwards.includes(award))));
+    center.replaceChildren(title, awardSlot('mixed', grand, championshipAwards.includes(grand)), medals);
     get('trials-shelves').replaceChildren(...numbers.map(table => {
       const shelf = document.createElement('section');
       const title = document.createElement('h3');
