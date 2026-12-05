@@ -5,6 +5,7 @@ const multiplicationFarm = (() => {
   const keypad = get('farm-keypad');
   const feedback = get('farm-feedback');
   const goal = 5;
+  const decorations = new Map([[3, 'Sunflowers'], [6, 'Blue pond'], [9, 'Barn bunting'], [12, 'Golden weather vane']]);
   const speedTarget = 5000;
   const storage = 'multiply-arcade-farm-v1';
   let saved = { fast: {}, rewards: 0 };
@@ -272,12 +273,23 @@ const multiplicationFarm = (() => {
     setMode('question');
   }
 
-  function showMilestone(clearedTable) {
+  function syncDecorations(celebrated) {
+    farmScene.setDecorations([...decorations.keys()].filter(number => masteredCount(number) === numbers.length), celebrated);
+  }
+
+  function showMilestone(clearedTable, earnedDecoration) {
     setMode('milestone');
     get('farm-milestone-title').textContent = clearedTable
       ? `${clearedTable}s mastered!` : 'All 12 tables mastered!';
     get('farm-milestone-text').textContent = clearedTable
       ? `You unlocked the ${clearedTable + 1}s.` : 'All 144 facts reached the fast-answer goal.';
+    const unlock = get('farm-decoration-unlock');
+    unlock.hidden = !earnedDecoration;
+    unlock.textContent = earnedDecoration ? `Decoration unlocked · ${decorations.get(earnedDecoration)}` : '';
+    if (earnedDecoration) {
+      farmScene.showPens();
+      syncDecorations(earnedDecoration);
+    }
     get('farm-next-table').hidden = !clearedTable;
     get('farm-review').hidden = Boolean(clearedTable);
     get('farm-milestone').hidden = false;
@@ -299,6 +311,7 @@ const multiplicationFarm = (() => {
   function show() {
     if (mode === undefined) {
       initAnimalRecords();
+      syncDecorations();
       renderFarm();
       startTable();
     }
@@ -358,7 +371,7 @@ const multiplicationFarm = (() => {
       feedback.textContent = `${equation} Correct! Earn an animal with a fast answer without a hint.`;
     }
     if (table && masteredCount(table) === numbers.length) {
-      showMilestone(table < numbers.length ? table : 0);
+      showMilestone(table < numbers.length ? table : 0, decorations.has(table) ? table : undefined);
     } else {
       nextQuestion();
     }
@@ -434,6 +447,7 @@ const multiplicationFarm = (() => {
     farmScene.showPens();
     lastSeen.clear();
     repeatAfter.clear();
+    syncDecorations();
     renderFarm();
     startTable();
     report.close();

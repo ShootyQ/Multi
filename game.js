@@ -133,7 +133,7 @@ function updateFullscreenButton() {
     button.setAttribute('aria-label', label);
     button.title = label;
   }
-  if (isFullscreen() && !['#play', '#race'].includes(location.hash)) leaveFullscreen();
+  if (isFullscreen() && !['#play', '#race', '#farm'].includes(location.hash)) leaveFullscreen();
 }
 
 function showRoute() {
@@ -169,7 +169,6 @@ function showRoute() {
   } else if (route === 'race') {
     factRacers.show();
   } else if (route === 'farm') {
-    leaveFullscreen();
     multiplicationFarm.show();
   } else {
     leaveFullscreen();
@@ -494,7 +493,7 @@ for (const button of fullscreenButtons) {
 }
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
-for (const link of document.querySelectorAll('a[href="#play"], a[href="#race"]')) {
+for (const link of document.querySelectorAll('a[href="#play"], a[href="#race"], a[href="#farm"]')) {
   link.addEventListener('click', (event) => {
     if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       requestGameFullscreen();

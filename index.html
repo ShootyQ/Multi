@@ -111,7 +111,10 @@
     <div class="battle-hud farm-hud">
       <a class="back" href="#hub" aria-label="Back to game hub">← Hub</a>
       <strong id="farm-title" tabindex="-1">Multiplication Farm</strong>
-      <button class="secondary" id="farm-progress-button" type="button">Mastery</button>
+      <div class="battle-actions">
+        <button class="secondary" id="farm-progress-button" type="button">Mastery</button>
+        <button type="button" class="secondary fullscreen-toggle" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen" hidden><span aria-hidden="true">⛶</span></button>
+      </div>
     </div>
     <div class="farm-world">
       <canvas id="farm-scene" aria-label="Isometric farm" aria-description="Tap an animal or use the arrow keys to see its name and age." role="img" tabindex="0"></canvas>
@@ -129,6 +132,7 @@
         <div class="battle-dialog">
           <h2 id="farm-milestone-title"></h2>
           <p id="farm-milestone-text"></p>
+          <p id="farm-decoration-unlock" hidden></p>
           <button class="primary" id="farm-next-table" type="button">Next table</button>
           <button class="secondary" id="farm-review" type="button" hidden>Review all tables</button>
         </div>

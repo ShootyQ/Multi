@@ -185,3 +185,8 @@ body.in-battle{overflow:hidden}
 @media (orientation:landscape) and (max-height:500px){
   .farm-controls .keypad{grid-row:1/5}
 }
+
+.farm-hud .fullscreen-toggle{flex:none;padding:0}
+#farm-decoration-unlock{color:#ffdf87;font-weight:800}
+#farm-decoration-unlock:not([hidden]){animation:farm-decoration-unlock .55s ease-out}
+@keyframes farm-decoration-unlock{50%{transform:scale(1.06);text-shadow:0 0 12px #ffd247}}

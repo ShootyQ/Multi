@@ -24,6 +24,9 @@ const farmScene = (() => {
   let hitRegions = [];
   let onSelect;
   let questionTop;
+  let decorations = [];
+  let celebration;
+  const wolfDuration = 1600;
   const track = new Map();
 
   function speciesName(id) {
@@ -90,7 +93,7 @@ const farmScene = (() => {
     block(x - .055, y - .055, .11, .11, 17, ['#fff0bd', '#99663d', '#cf9e67']);
   }
 
-  function animal(id, x, y, facing, step, opacity = 1, fresh = false) {
+  function animal(id, x, y, facing, step, opacity = 1, fresh = false, carried = false) {
     const type = id % species.length;
     const color = species[type].colors[Math.floor(id / species.length) % 6];
     const [px, py] = project(x, y);
@@ -103,7 +106,7 @@ const farmScene = (() => {
     context.globalAlpha = opacity;
     context.translate(px, py);
     if (fresh) ellipse(0, -1, 21, 8, '#f8df79');
-    ellipse(0, 0, chicken ? 12 : 17, 4, '#536d465a');
+    if (!carried) ellipse(0, 0, chicken ? 12 : 17, 4, '#536d465a');
     context.scale(facing, 1);
     context.fillStyle = chicken ? '#e2a050' : '#65474d';
     for (const leg of chicken ? [-3, 4] : [-10, -5, 6, 11]) {
@@ -150,8 +153,12 @@ const farmScene = (() => {
     for (const offset of [-16, 0, 16]) ellipse(x + offset, y - z + 3, 2.5, 2, '#fff098');
   }
 
-  function drawWolf(x, y, time) {
-    const [px, py] = project(x, y);
+  function drawWolf(x, y, facing, time) {
+    context.save();
+    context.translate(x, y);
+    context.scale(facing, 1);
+    const px = 0;
+    const py = 0;
     const step = Math.sin(time / 55) * 4;
     ellipse(px, py, 17, 5, '#536d465a');
     for (const offset of [-10, -4, 6, 12]) {
@@ -162,6 +169,89 @@ const farmScene = (() => {
     polygon([[px + 9, py - 20], [px + 12, py - 33], [px + 16, py - 22]], '#52586d');
     polygon([[px - 10, py - 16], [px - 26, py - 28], [px - 23, py - 15], [px - 12, py - 12]], '#52586d');
     ellipse(px + 18, py - 22, 1.8, 1.6, '#ffe095');
+    context.restore();
+  }
+
+  function drawWolfChase({ id, point, started }, time, scale) {
+    const age = Math.max(0, time - started);
+    const [x, y] = project(point.x, point.y);
+    const incoming = x <= 0 ? 1 : -1;
+    const edge = -incoming * (width / (2 * scale) + 52);
+    const contact = x - incoming * 22;
+    const grabbing = age >= 650;
+    const runningBack = age >= 750;
+    const facing = age >= 700 ? -incoming : incoming;
+    const progress = runningBack ? (age - 750) / (wolfDuration - 750) : Math.min(1, age / 650);
+    const wolfX = runningBack
+      ? contact + (edge - contact) * progress
+      : edge + (contact - edge) * progress;
+    if (!grabbing) animal(id, point.x, point.y, incoming, 0);
+    drawWolf(wolfX, y, facing, time);
+    if (grabbing) {
+      context.save();
+      const turn = Math.min(1, (age - 650) / 100);
+      context.translate(runningBack ? wolfX - incoming * 22 : x - incoming * 44 * turn, y - 9);
+      context.scale(.58, .58);
+      animal(id, 0, 0, facing, 0, 1, false, true);
+      context.restore();
+    }
+  }
+
+  function sunflowers() {
+    for (const [x, y, height] of [[3.05, .65, 14], [3.48, .43, 19], [3.63, .85, 12]]) {
+      const [px, py] = project(x, y);
+      context.fillStyle = '#4b7544';
+      context.fillRect(px - 1, py - height, 2, height);
+      ellipse(px + 3, py - 6, 4, 2, '#64944b');
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        ellipse(px + Math.cos(angle) * 4, py - height + Math.sin(angle) * 4, 2.6, 2.6, '#ffc535');
+      }
+      ellipse(px, py - height, 3, 3, '#865337');
+    }
+  }
+
+  function pond() {
+    const [x, y] = project(12.5, 4.15);
+    ellipse(x, y, 15, 8, '#d4d89e');
+    ellipse(x, y - 1, 13, 6, '#50afbd');
+    ellipse(x + 3, y - 2, 7, 1.2, '#acdfd0');
+    ellipse(x - 6, y, 3, 2, '#7eaa59');
+  }
+
+  function barnBunting() {
+    const [x, y] = project(5.03, 1.23, 28);
+    context.strokeStyle = '#fff3cc';
+    context.lineWidth = 1.3;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.quadraticCurveTo(x + 19, y + 21, x + 39, y + 20);
+    context.stroke();
+    for (const [offset, drop, color] of [[6, 5, '#f8d24f'], [14, 12, '#87dcc3'], [22, 16, '#d9bcff'], [30, 19, '#ffe891']]) {
+      polygon([[x + offset, y + drop], [x + offset + 6, y + drop + 2], [x + offset + 3, y + drop + 8]], color);
+    }
+  }
+
+  function weatherVane() {
+    const [x, y] = project(6.1, .4, 52);
+    context.fillStyle = '#9d6734';
+    context.fillRect(x - 1, y - 17, 2, 17);
+    polygon([[x - 11, y - 13], [x + 6, y - 13], [x + 6, y - 17], [x + 12, y - 11], [x + 6, y - 7], [x + 6, y - 10], [x - 11, y - 10]], '#ffc84f');
+    ellipse(x - 3, y - 17, 4.5, 3, '#ffe184');
+  }
+
+  function drawDecorationSparkle(time) {
+    if (!celebration || reducedMotion.matches || time - celebration.started >= 1600) return;
+    const anchors = { 3: [3.48, .65, 14], 6: [12.5, 4.15, 2], 9: [6.2, 1.24, 25], 12: [6.1, .4, 66] };
+    const [x, y] = project(...anchors[celebration.milestone]);
+    const progress = Math.max(0, (time - celebration.started) / 1600);
+    for (let index = 0; index < 5; index++) {
+      const angle = index * Math.PI * .4;
+      const px = x + Math.cos(angle) * (10 + progress * 25);
+      const py = y + Math.sin(angle) * (7 + progress * 18);
+      const size = (1 - progress) * 7;
+      polygon([[px - size, py], [px, py - size], [px + size, py], [px, py + size]], '#fff3a1');
+    }
   }
 
   function draw(time = performance.now()) {
@@ -202,7 +292,13 @@ const farmScene = (() => {
     const objects = [];
     const add = (x, y, paint) => objects.push({ depth: x + y, paint });
     if (!area) {
-      add(6, .4, () => barn(4.9, -.4));
+      add(6, .4, () => {
+        barn(4.9, -.4);
+        if (decorations.includes(9)) barnBunting();
+        if (decorations.includes(12)) weatherVane();
+      });
+      if (decorations.includes(3)) add(3.48, .65, sunflowers);
+      if (decorations.includes(6)) add(12.5, 4.15, pond);
       add(.5, .6, () => tree(.5, .6));
       add(12.2, 12.1, () => tree(12.2, 12.1));
     } else {
@@ -237,8 +333,9 @@ const farmScene = (() => {
     }
 
     if (!area && !reducedMotion.matches) {
-      transfers = transfers.filter(({ started }) => time - started < 1250);
+      transfers = transfers.filter(({ started, kind }) => time - started < (kind === 'wolf' ? wolfDuration : 1250));
       for (const { id, started, point, kind } of transfers) {
+        if (kind === 'wolf') continue;
         const progress = Math.max(0, (time - started) / 1250);
         const pen = pens[id % species.length];
         const fade = Math.min(1, (1 - progress) * 4);
@@ -255,7 +352,6 @@ const farmScene = (() => {
           const y = point.y + (pen.y + 5.65 - point.y) * progress;
           add(x, y, () => {
             animal(id, x, y, -1, Math.sin(time / 75), fade);
-            if (kind === 'wolf') drawWolf(x + .45, y + .45, time);
           });
         }
       }
@@ -263,6 +359,12 @@ const farmScene = (() => {
 
     objects.sort((first, second) => first.depth - second.depth);
     for (const { paint } of objects) paint();
+    if (!area) {
+      for (const transfer of transfers) {
+        if (transfer.kind === 'wolf') drawWolfChase(transfer, time, scale);
+      }
+      drawDecorationSparkle(time);
+    }
     const beam = transfers.find(({ kind }) => kind === 'abduction');
     if (!area && (raidPen !== undefined || beam)) drawShip(raidPen ?? beam.id % species.length, time);
   }
@@ -386,6 +488,11 @@ const farmScene = (() => {
   return {
     update, resume, pause, speciesName, penCapacity, speciesCount: species.length, clearSelection: selectAnimal,
     showPens() { if (area) viewArea(0); },
+    setDecorations(unlocked, milestone) {
+      decorations = unlocked;
+      celebration = milestone ? { milestone, started: performance.now() } : undefined;
+      draw();
+    },
     setRaid(pen) {
       raidPen = pen;
       draw();
