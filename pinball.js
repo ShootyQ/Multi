@@ -41,6 +41,8 @@ const numberPinball = (() => {
     [launcher.left, launcher.gateY, launcher.left, 548], [launcher.left, 548, launcher.right, 548],
     [8, 442, 65, 521], [65, 521, drainX - 34, 548],
     [launcher.left, 443, 347, 521], [347, 521, drainX + 34, 548],
+    // Short inlane guides leave a gap beside each flipper while turning side shots inward.
+    [14, 450, 99, 475], [395, 450, 309, 475],
   );
   const bumpers = [
     { x: 108, y: 183, r: 23, color: colors[0] },
