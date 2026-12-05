@@ -27,8 +27,51 @@ const multiplicationFarm = (() => {
   }
 
   function initAnimalRecords() {
-    if (saved.animals) return;
-    saved.animals = { seed: Math.floor(Math.random() * 576), trackedSince: Date.now(), birth: {} };
+    if (!saved.animals) {
+      saved.animals = { seed: Math.floor(Math.random() * 576), trackedSince: Date.now(), birth: {} };
+    }
+    if (!saved.herd) {
+      const legacyOverflow = Math.max(0, saved.rewards - farmScene.penCapacity * farmScene.speciesCount);
+      const pens = Array.from({ length: farmScene.speciesCount }, () => []);
+      const pastures = [];
+      for (let id = 0; id < saved.rewards; id++) {
+        if (id < legacyOverflow) {
+          const page = Math.floor(id / 20);
+          (pastures[page] ??= []).push(id);
+        } else {
+          pens[id % pens.length].push(id);
+        }
+      }
+      saved.herd = { nextId: saved.rewards, pens, pastures };
+      moveFullPens();
+      saveFarm();
+    }
+  }
+
+  function moveFullPens() {
+    const { pens, pastures } = saved.herd;
+    if (pens.some((pen) => pen.length < farmScene.penCapacity)) return [];
+    const moved = pens.flatMap((pen) => pen.splice(0));
+    pastures.push(moved);
+    return moved;
+  }
+
+  function addAnimal() {
+    const herd = saved.herd;
+    while (herd.pens[herd.nextId % herd.pens.length].length >= farmScene.penCapacity) herd.nextId++;
+    const id = herd.nextId++;
+    herd.pens[id % herd.pens.length].push(id);
+    saved.rewards++;
+    saved.animals.birth[id] = Date.now();
+    return id;
+  }
+
+  function removeAnimals(ids) {
+    for (const id of ids) {
+      const pen = saved.herd.pens[id % saved.herd.pens.length];
+      pen.splice(pen.indexOf(id), 1);
+      delete saved.animals.birth[id];
+    }
     saveFarm();
   }
 
@@ -58,6 +101,108 @@ const multiplicationFarm = (() => {
   let turns = 0;
   const lastSeen = new Map();
   const repeatAfter = new Map();
+  const raidDuration = 12000;
+  let raid;
+  let untilRaid = nextRaidDelay();
+  let lastTick = performance.now();
+
+  function nextRaidDelay() {
+    return 300000 + Math.random() * 300000;
+  }
+
+  function sample(items) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+
+  function startRaid() {
+    const facts = allFacts.filter((fact) => fastCount(fact) >= goal);
+    const occupied = saved.herd.pens.map((pen, index) => pen.length ? index : -1).filter((index) => index >= 0);
+    if (facts.length < 3 || !occupied.length) return;
+    const pen = sample(occupied);
+    const prompts = Array.from({ length: 3 }, () => facts.splice(Math.floor(Math.random() * facts.length), 1)[0]);
+    raid = { pen, prompts, index: 0, remaining: raidDuration, question, digits, assisted };
+    setMode('raid');
+    farmScene.showPens();
+    farmScene.setRaid(pen);
+    get('farm-raid').hidden = false;
+    get('farm-raid-target').textContent = `UFO over the ${farmScene.speciesName(pen)} pen!`;
+    feedback.textContent = 'Solve three mastered facts to save the pen.';
+    showRaidQuestion();
+    updateRaidTimer();
+    get('farm-title').focus();
+  }
+
+  function showRaidQuestion() {
+    const { a, b } = raid.prompts[raid.index];
+    get('farm-question').textContent = `${a} × ${b} =`;
+    setDigits();
+  }
+
+  function updateRaidTimer() {
+    get('farm-raid-timer').textContent = `${raid.index}/3 · ${Math.ceil(raid.remaining / 1000)}s`;
+  }
+
+  function finishRaid(rescued) {
+    const interrupted = raid;
+    raid = undefined;
+    untilRaid = nextRaidDelay();
+    get('farm-raid').hidden = true;
+    const stolen = rescued ? [] : [...saved.herd.pens[interrupted.pen]];
+    if (stolen.length) {
+      removeAnimals(stolen);
+      renderFarm({ abduction: stolen });
+    }
+    farmScene.setRaid(undefined);
+    question = interrupted.question;
+    assisted = interrupted.assisted;
+    get('farm-question').textContent = `${question.a} × ${question.b} =`;
+    setMode('question');
+    setDigits(interrupted.digits);
+    feedback.textContent = rescued
+      ? 'You saved the pen! The UFO flew away.'
+      : `The UFO beamed up ${stolen.length} ${stolen.length === 1 ? 'animal' : 'animals'} from the pen.`;
+    get('farm-title').focus();
+  }
+
+  function tick() {
+    const now = performance.now();
+    const step = now - lastTick;
+    lastTick = now;
+    if (section.hidden || report.open || document.hidden) return;
+    if (raid) {
+      raid.remaining = Math.max(0, raid.remaining - step);
+      if (!raid.remaining) finishRaid(false);
+      else updateRaidTimer();
+    } else if (mode === 'question') {
+      untilRaid = Math.max(0, untilRaid - step);
+      if (!untilRaid) startRaid();
+    }
+  }
+
+  function answerRaid() {
+    tick();
+    if (!raid) return;
+    const { a, b } = raid.prompts[raid.index];
+    if (Number(digits) !== a * b) {
+      feedback.textContent = 'Try again before the beam locks on!';
+      setDigits();
+      return;
+    }
+    raid.index++;
+    if (raid.index === raid.prompts.length) {
+      finishRaid(true);
+    } else {
+      feedback.textContent = 'Nice! Keep going.';
+      showRaidQuestion();
+      updateRaidTimer();
+    }
+  }
+
+  function activeQuestion() {
+    return mode === 'question' || mode === 'raid';
+  }
+
+  setInterval(tick, 100);
 
   function fastCount(fact) {
     return saved.fast[fact.key] ?? 0;
@@ -73,13 +218,14 @@ const multiplicationFarm = (() => {
       : `Review · ${Object.values(saved.fast).filter(count => count >= goal).length}/144 mastered`;
   }
 
-  function renderFarm(earned = -1) {
-    farmScene.update(saved.rewards, earned);
+  function renderFarm(effects) {
+    farmScene.update(saved.herd, effects);
   }
 
   function syncTimer() {
     const running = mode === 'question' && !section.hidden && !report.open && !document.hidden;
     const now = performance.now();
+    lastTick = now;
     if (running && startedAt === undefined) {
       startedAt = now;
     } else if (!running && startedAt !== undefined) {
@@ -91,16 +237,19 @@ const multiplicationFarm = (() => {
   function setDigits(value = '') {
     digits = value;
     get('farm-answer').textContent = value || '—';
-    get('farm-check').disabled = mode !== 'question' || !digits;
+    get('farm-check').disabled = !activeQuestion() || !digits;
   }
 
   function setMode(nextMode) {
     mode = nextMode;
-    for (const button of [...keypad.children, get('farm-clear'), get('farm-hint')]) {
-      button.disabled = mode !== 'question';
+    for (const button of [...keypad.children, get('farm-clear')]) {
+      button.disabled = !activeQuestion();
     }
+    get('farm-hint').disabled = mode !== 'question';
+    get('farm-progress-button').disabled = mode === 'raid';
+    get('farm-area').disabled = mode === 'raid';
     get('farm-continue').hidden = mode !== 'correction';
-    get('farm-check').disabled = mode !== 'question' || !digits;
+    get('farm-check').disabled = !activeQuestion() || !digits;
     syncTimer();
   }
 
@@ -159,19 +308,34 @@ const multiplicationFarm = (() => {
   }
 
   function enterDigit(digit) {
-    if (mode === 'question' && !report.open && digits.length < 3) {
+    if (activeQuestion() && !report.open && digits.length < 3) {
       setDigits(digits + digit);
     }
   }
 
   function checkAnswer() {
-    if (mode !== 'question' || !digits || report.open) return;
+    if (!activeQuestion() || !digits || report.open) return;
+    if (raid) {
+      answerRaid();
+      return;
+    }
+    tick();
+    if (raid) return;
     const responseTime = elapsed + (startedAt === undefined ? 0 : performance.now() - startedAt);
     const { a, b, key } = question;
     const product = a * b;
     if (Number(digits) !== product) {
       repeatAfter.set(key, turns + 2);
-      feedback.textContent = `${a} × ${b} = ${product}. We'll try this fact again soon.`;
+      const victim = sample(saved.herd.pens.flat());
+      if (victim !== undefined) {
+        farmScene.showPens();
+        removeAnimals([victim]);
+        renderFarm({ wolf: victim });
+      }
+      const outcome = victim === undefined
+        ? "We'll try this fact again soon."
+        : `A wolf ran off with a ${farmScene.speciesName(victim)}!`;
+      feedback.textContent = `${a} × ${b} = ${product}. ${outcome}`;
       setMode('correction');
       get('farm-continue').focus();
       return;
@@ -180,15 +344,14 @@ const multiplicationFarm = (() => {
     const fast = !assisted && responseTime < speedTarget;
     const equation = `${a} × ${b} = ${product}.`;
     if (fast) {
-      const earned = saved.rewards++;
-      saved.animals.birth[earned] = Date.now();
+      const earned = addAnimal();
+      const moved = moveFullPens();
       saved.fast[key] = Math.min(goal, fastCount(question) + 1);
       saveFarm();
-      renderFarm(earned);
+      renderFarm({ earned, moved });
       updateProgress();
       const mastery = fastCount(question) < goal ? ` · ${fastCount(question)}/5 fast` : '';
-      const pasture = farmScene.pastureFor(earned);
-      const relocation = pasture ? ` · Herd member moved to Pasture ${pasture}` : '';
+      const relocation = moved.length ? ` · All pens moved to Pasture ${saved.herd.pastures.length}` : '';
       feedback.textContent = `${equation} +1 ${farmScene.speciesName(earned)}${mastery}${relocation}`;
     } else {
       if (fastCount(question) < goal) repeatAfter.set(key, turns + 2);
@@ -267,6 +430,8 @@ const multiplicationFarm = (() => {
     saved = { fast: {}, rewards: 0 };
     initAnimalRecords();
     turns = 0;
+    untilRaid = nextRaidDelay();
+    farmScene.showPens();
     lastSeen.clear();
     repeatAfter.clear();
     renderFarm();
@@ -280,7 +445,7 @@ const multiplicationFarm = (() => {
   });
   document.addEventListener('visibilitychange', syncTimer);
   document.addEventListener('keydown', (event) => {
-    if (section.hidden || report.open || mode !== 'question' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (section.hidden || report.open || !activeQuestion() || event.ctrlKey || event.metaKey || event.altKey) return;
     if (/^[0-9]$/.test(event.key)) {
       event.preventDefault();
       if (!event.repeat) enterDigit(event.key);

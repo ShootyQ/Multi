@@ -10,11 +10,10 @@ const farmScene = (() => {
     { name: 'pig', colors: ['#f7a7aa', '#ffd1b8', '#d993ab', '#b98cae', '#df8c76', '#a87391'] },
   ];
   const penCapacity = 6;
-  const pastureCapacity = 20;
-  const penTotal = species.length * penCapacity;
   const pens = [{ x: 1, y: 1 }, { x: 7, y: 1 }, { x: 1, y: 7 }, { x: 7, y: 7 }];
   const pasture = { x: 1, y: 1, size: 10 };
-  let total = 0;
+  let herd;
+  let raidPen;
   let area = 0;
   let width = 0;
   let height = 0;
@@ -29,10 +28,6 @@ const farmScene = (() => {
 
   function speciesName(id) {
     return species[id % species.length].name;
-  }
-
-  function pastureFor(earned) {
-    return earned < penTotal ? 0 : Math.floor((earned - penTotal) / pastureCapacity) + 1;
   }
 
   function project(x, y, z = 0) {
@@ -139,14 +134,34 @@ const farmScene = (() => {
     context.restore();
   }
 
-  function plot(id) {
-    if (area) {
-      const slot = id % pastureCapacity;
-      return { x: 2.2 + (slot % 5) * 1.85, y: 2.2 + Math.floor(slot / 5) * 2.45 };
-    }
+  function plotPen(id, slot) {
     const pen = pens[id % species.length];
-    const slot = Math.floor(id / species.length) % penCapacity;
     return { x: pen.x + 1 + slot % 3 * 1.45, y: pen.y + 1.15 + Math.floor(slot / 3) * 2.35 };
+  }
+
+  function drawShip(pen, time) {
+    const base = pens[pen];
+    const [x, y] = project(base.x + 2.5, base.y + 2.5);
+    const z = 56 + (reducedMotion.matches ? 0 : Math.sin(time / 230) * 4);
+    polygon([[x - 15, y - z], [x + 15, y - z], [x + 38, y + 16], [x - 38, y + 16]], '#ddbcff8a');
+    ellipse(x, y - z, 27, 10, '#6c52a1');
+    ellipse(x, y - z - 5, 23, 8, '#b99ce5');
+    ellipse(x, y - z - 11, 11, 9, '#8deddd');
+    for (const offset of [-16, 0, 16]) ellipse(x + offset, y - z + 3, 2.5, 2, '#fff098');
+  }
+
+  function drawWolf(x, y, time) {
+    const [px, py] = project(x, y);
+    const step = Math.sin(time / 55) * 4;
+    ellipse(px, py, 17, 5, '#536d465a');
+    for (const offset of [-10, -4, 6, 12]) {
+      polygon([[px + offset, py - 12], [px + offset + 3, py - 12], [px + offset + (offset < 0 ? step : -step), py]], '#3c4056');
+    }
+    ellipse(px, py - 16, 15, 8, '#666e85');
+    polygon([[px + 9, py - 20], [px + 22, py - 24], [px + 25, py - 17], [px + 11, py - 12]], '#81869b');
+    polygon([[px + 9, py - 20], [px + 12, py - 33], [px + 16, py - 22]], '#52586d');
+    polygon([[px - 10, py - 16], [px - 26, py - 28], [px - 23, py - 15], [px - 12, py - 12]], '#52586d');
+    ellipse(px + 18, py - 22, 1.8, 1.6, '#ffe095');
   }
 
   function draw(time = performance.now()) {
@@ -209,9 +224,8 @@ const farmScene = (() => {
       }
     }
 
-    for (const [id, born] of track) {
+    for (const [id, { born, point }] of track) {
       const phase = time / 1050 + id * 1.71;
-      const point = plot(id);
       const x = point.x + (reducedMotion.matches ? 0 : Math.sin(phase) * .39);
       const y = point.y + (reducedMotion.matches ? 0 : Math.sin(phase * .79) * .27);
       const step = reducedMotion.matches || Math.sin(phase * .71) < -.4 ? 0 : Math.sin(time / 100 + id);
@@ -224,19 +238,33 @@ const farmScene = (() => {
 
     if (!area && !reducedMotion.matches) {
       transfers = transfers.filter(({ started }) => time - started < 1250);
-      for (const { id, started } of transfers) {
+      for (const { id, started, point, kind } of transfers) {
         const progress = Math.max(0, (time - started) / 1250);
-        const point = plot(id);
         const pen = pens[id % species.length];
-        const approach = Math.min(1, progress / .62);
-        const x = point.x + (pen.x + 2.5 - point.x) * approach;
-        const y = point.y + (pen.y + 5.65 - point.y) * progress;
-        add(x, y, () => animal(id, x, y, -1, Math.sin(time / 75), Math.min(1, (1 - progress) * 4)));
+        const fade = Math.min(1, (1 - progress) * 4);
+        if (kind === 'abduction') {
+          add(point.x, point.y, () => {
+            context.save();
+            context.translate(0, -progress * 54);
+            animal(id, point.x, point.y, 1, 0, fade);
+            context.restore();
+          });
+        } else {
+          const approach = Math.min(1, progress / .65);
+          const x = point.x + (pen.x + 2.5 - point.x) * approach;
+          const y = point.y + (pen.y + 5.65 - point.y) * progress;
+          add(x, y, () => {
+            animal(id, x, y, -1, Math.sin(time / 75), fade);
+            if (kind === 'wolf') drawWolf(x + .45, y + .45, time);
+          });
+        }
       }
     }
 
     objects.sort((first, second) => first.depth - second.depth);
     for (const { paint } of objects) paint();
+    const beam = transfers.find(({ kind }) => kind === 'abduction');
+    if (!area && (raidPen !== undefined || beam)) drawShip(raidPen ?? beam.id % species.length, time);
   }
 
   function tick(time) {
@@ -257,42 +285,53 @@ const farmScene = (() => {
     if (frame === undefined && !reducedMotion.matches) frame = requestAnimationFrame(tick);
   }
 
-  function update(rewards, earned = -1) {
-    if (rewards < total) {
-      area = 0;
-      areaSelect.value = '0';
+  function update(nextHerd = herd, { earned, moved = [], wolf, abduction = [] } = {}) {
+    if (herd !== nextHerd) {
       transfers = [];
       track.clear();
       selectAnimal();
     }
-    total = rewards;
-    const overflow = Math.max(0, total - penTotal);
-    const pages = Math.ceil(overflow / pastureCapacity);
-    while (areaSelect.options.length > pages + 1) {
-      areaSelect.remove(areaSelect.options.length - 1);
-    }
+    herd = nextHerd;
+    const pages = herd.pastures.length;
+    while (areaSelect.options.length > pages + 1) areaSelect.remove(areaSelect.options.length - 1);
     for (let page = areaSelect.options.length; page <= pages; page++) {
       areaSelect.add(new Option(`Pasture ${page}`, page));
     }
-    const first = area ? (area - 1) * pastureCapacity : overflow;
-    const end = area ? Math.min(first + pastureCapacity, overflow) : total;
     const now = performance.now();
-    for (const id of track.keys()) {
-      if (id < first || id >= end) track.delete(id);
+    if (!area && !reducedMotion.matches) {
+      const addTransfer = (id, kind, fallbackSlot = 0) => {
+        const point = track.get(id)?.point ?? plotPen(id, fallbackSlot);
+        transfers.push({ id, kind, point, started: now });
+      };
+      moved.forEach((id, index) => addTransfer(id, 'move', index % penCapacity));
+      if (wolf !== undefined) addTransfer(wolf, 'wolf');
+      abduction.forEach((id) => addTransfer(id, 'abduction'));
     }
-    for (let id = first; id < end; id++) {
-      if (!track.has(id)) track.set(id, earned >= 0 ? now : -Infinity);
-    }
-    if (!area && earned >= penTotal && !reducedMotion.matches) {
-      transfers.push({ id: earned - penTotal, started: now });
+    const previous = new Map(track);
+    track.clear();
+    const put = (id, point) => track.set(id, { born: id === earned ? now : previous.get(id)?.born ?? -Infinity, point });
+    if (area) {
+      herd.pastures[area - 1].forEach((id, slot) => {
+        put(id, { x: 2 + (slot % 6) * 1.53, y: 2.2 + Math.floor(slot / 6) * 2.45 });
+      });
+    } else {
+      herd.pens.forEach((pen) => pen.forEach((id, slot) => put(id, plotPen(id, slot))));
     }
     if (selected !== undefined && !track.has(selected)) selectAnimal();
-    const count = end - first;
     const label = area ? `Pasture ${area}` : 'Four pens';
-    const description = `${label}, ${count} animals`;
-    canvas.setAttribute('aria-label', `Isometric farm. ${description}`);
+    const total = [...herd.pens, ...herd.pastures].reduce((sum, animals) => sum + animals.length, 0);
+    canvas.setAttribute('aria-label', `Isometric farm. ${label}, ${track.size} animals`);
     get('farm-herd').textContent = `${total} farm ${total === 1 ? 'animal' : 'animals'}`;
     draw(now);
+  }
+
+  function viewArea(nextArea) {
+    area = nextArea;
+    areaSelect.value = String(area);
+    selectAnimal();
+    track.clear();
+    transfers = [];
+    if (herd) update();
   }
 
   function selectAnimal(id) {
@@ -325,13 +364,7 @@ const farmScene = (() => {
     }
   });
 
-  areaSelect.addEventListener('change', () => {
-    area = Number(areaSelect.value);
-    selectAnimal();
-    track.clear();
-    transfers = [];
-    update(total);
-  });
+  areaSelect.addEventListener('change', () => viewArea(Number(areaSelect.value)));
 
   reducedMotion.addEventListener('change', () => {
     if (running) {
@@ -351,7 +384,12 @@ const farmScene = (() => {
   }).observe(canvas);
 
   return {
-    update, resume, pause, pastureFor, speciesName, clearSelection: selectAnimal,
+    update, resume, pause, speciesName, penCapacity, speciesCount: species.length, clearSelection: selectAnimal,
+    showPens() { if (area) viewArea(0); },
+    setRaid(pen) {
+      raidPen = pen;
+      draw();
+    },
     onAnimalSelect(callback) { onSelect = callback; },
   };
 })();

@@ -179,3 +179,9 @@ body.in-battle{overflow:hidden}
   .farm-controls .keypad{grid-column:2;grid-row:1/4}
   #farm-question{font-size:clamp(28px,10dvh,42px)}
 }
+
+#farm-raid{width:min(100%,460px);margin:4px auto;display:flex;justify-content:space-between;gap:8px;padding:4px 8px;border:1px solid #9c83d6;border-radius:8px;background:#383054;color:#fff;font-size:13px}
+#farm-raid-timer{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (orientation:landscape) and (max-height:500px){
+  .farm-controls .keypad{grid-row:1/5}
+}
