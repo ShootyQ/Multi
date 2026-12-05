@@ -243,3 +243,18 @@ body.in-battle{overflow:hidden}
   #trials-question{font-size:40px;margin:3px 0}
   #trials-quit{margin:6px auto}
 }
+
+.pinball-card .pinball-icon{background:#294f7e}
+.pinball{background:#071126}
+.pinball-hud,.pinball-controls{background:#101d39;border-color:#35486b}
+.pinball-stats{display:flex;gap:clamp(10px,5vw,34px);font-variant-numeric:tabular-nums}
+.pinball-stats strong{color:#85eefd}
+.pinball-hud .fullscreen-toggle{width:34px;height:34px;padding:0;font-size:20px}
+.pinball-field{position:relative;overflow:hidden;background:#070f23}
+#pinball-table{display:block;width:100%;height:100%}
+.pinball-controls{text-align:center;padding:5px max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+#pinball-status{color:#bddbf1;font-size:13px;margin:0 0 5px;min-height:1.4em}
+.pinball-buttons{display:grid;gap:7px;grid-template-columns:1fr auto 1fr;width:min(100%,460px);margin:auto}
+.pinball-buttons button{min-height:48px;padding-inline:10px;touch-action:none;user-select:none}
+.pinball-flipper[aria-pressed=true]{background:#306783;border-color:#83e9ff}
+.pinball-buttons button:disabled{opacity:.5;cursor:default}

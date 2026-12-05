@@ -133,16 +133,16 @@ function updateFullscreenButton() {
     button.setAttribute('aria-label', label);
     button.title = label;
   }
-  if (isFullscreen() && !['#play', '#race', '#farm'].includes(location.hash)) leaveFullscreen();
+  if (isFullscreen() && !['#play', '#race', '#farm', '#pinball'].includes(location.hash)) leaveFullscreen();
 }
 
 function showRoute() {
-  const route = ['play', 'race', 'farm', 'progress'].includes(location.hash.slice(1))
+  const route = ['play', 'race', 'farm', 'pinball', 'progress'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'hub';
 
-  const isGame = ['play', 'race', 'farm'].includes(route);
-  for (const page of ['hub', 'play', 'race', 'farm', 'progress']) {
+  const isGame = ['play', 'race', 'farm', 'pinball'].includes(route);
+  for (const page of ['hub', 'play', 'race', 'farm', 'pinball', 'progress']) {
     get(page).hidden = page !== route;
   }
   for (const page of ['hub', 'progress']) {
@@ -160,6 +160,7 @@ function showRoute() {
   if (route !== 'play') stopMotion();
   if (route !== 'race') factRacers.pause();
   if (route !== 'farm') multiplicationFarm.pause();
+  if (route !== 'pinball') numberPinball.pause();
   if (route === 'progress') renderProgress();
   if (route === 'play') {
     if (!roundStarted) startMission();
@@ -170,6 +171,8 @@ function showRoute() {
     factRacers.show();
   } else if (route === 'farm') {
     multiplicationFarm.show();
+  } else if (route === 'pinball') {
+    numberPinball.show();
   } else {
     leaveFullscreen();
     get(route).querySelector('h1').focus();
@@ -493,7 +496,7 @@ for (const button of fullscreenButtons) {
 }
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
-for (const link of document.querySelectorAll('a[href="#play"], a[href="#race"], a[href="#farm"]')) {
+for (const link of document.querySelectorAll('a[href="#play"], a[href="#race"], a[href="#farm"], a[href="#pinball"]')) {
   link.addEventListener('click', (event) => {
     if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       requestGameFullscreen();
