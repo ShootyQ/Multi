@@ -5,16 +5,19 @@ const numberPinball = (() => {
   const prompts = get('pinball-prompts');
   const countdown = get('pinball-countdown');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const width = 360;
+  const width = 440;
   const height = 560;
-  const radius = 7;
+  const radius = 6.4;
   const step = 1 / 240;
   const speedLimit = 1180;
-  const launcher = { left: 320, right: 352, gateY: 150, exitY: 112 };
+  const launcher = { left: width - 40, right: width - 8, gateY: 150, exitY: 112 };
+  const launchX = (launcher.left + launcher.right) / 2;
+  const drainX = 204;
+  const drainY = 544;
   const launchProfiles = [
     { speed: 906, left: 205 },
     { speed: 1012, left: 395 },
-    { speed: 1095, left: 275 },
+    { speed: 1095, left: 307 },
     { speed: 956, left: 490 },
     { speed: 1130, left: 345 },
   ];
@@ -29,41 +32,42 @@ const numberPinball = (() => {
     return [name, asset];
   }));
   const layout = [
-    [8, 442], [8, 107], [23, 63], [54, 32], [109, 13],
-    [253, 13], [304, 29], [332, 52], [352, 96], [352, 548],
+    [8, 442], [8, 107], [27, 62], [67, 31], [128, 13],
+    [312, 13], [371, 29], [409, 53], [launcher.right, 96], [launcher.right, 548],
   ];
   const rails = layout.slice(1).map(([bx, by], index) => [...layout[index], bx, by]);
   rails.push(
     [launcher.left, launcher.gateY, launcher.left, 548], [launcher.left, 548, launcher.right, 548],
-    [8, 442, 61, 525], [61, 525, 144, 548],
-    [320, 443, 278, 525], [278, 525, 216, 548],
+    [8, 442, 65, 521], [65, 521, drainX - 34, 548],
+    [launcher.left, 443, 347, 521], [347, 521, drainX + 34, 548],
   );
   const bumpers = [
-    { x: 103, y: 181, r: 28, color: colors[0] },
-    { x: 231, y: 210, r: 27, color: colors[1] },
-    { x: 171, y: 294, r: 25, color: colors[2] },
+    { x: 108, y: 183, r: 23, color: colors[0] },
+    { x: 304, y: 216, r: 22, color: colors[1] },
+    { x: 204, y: 297, r: 21, color: colors[2] },
   ];
-  const singularity = { x: 176, y: 155 };
+  const singularity = { x: 218, y: 155 };
   const portals = [
     { x: 57, y: 93, sprite: 'portal-blue', color: '#67eeff', dx: 1, dy: .38 },
-    { x: 269, y: 324, sprite: 'portal-pink', color: '#f89fff', dx: -.9, dy: -.46 },
+    { x: 344, y: 324, sprite: 'portal-pink', color: '#f89fff', dx: -.9, dy: -.46 },
   ];
-  const satellite = { x: 96, y: 320 };
+  const satellite = { x: 96, y: 313 };
   const rocketConstellation = [
-    [172, 225], [145, 265], [145, 325], [116, 365], [154, 355],
-    [172, 390], [190, 355], [225, 365], [199, 325], [199, 265],
+    [204, 225], [177, 265], [177, 325], [148, 365], [186, 355],
+    [204, 390], [222, 355], [257, 365], [231, 325], [231, 265],
   ];
   const slings = [
-    { edges: [[39, 368, 95, 425], [95, 425, 50, 437], [50, 437, 39, 368]] },
-    { edges: [[278, 365, 222, 424], [222, 424, 268, 437], [268, 437, 278, 365]] },
+    { edges: [[54, 385, 101, 427], [101, 427, 63, 440], [63, 440, 54, 385]] },
+    { edges: [[354, 383, 307, 427], [307, 427, 345, 440], [345, 440, 354, 383]] },
   ];
-  const targets = [133, 172, 211].map(x => ({ x, y: 107, lit: false }));
+  const targets = [166, 204, 242].map(x => ({ x, y: 107, lit: false }));
+  const targetHalfLength = 9;
   const flippers = [
-    { x: 92, y: 488, home: .29, raised: -.63, button: get('pinball-left') },
-    { x: 251, y: 488, home: Math.PI - .29, raised: Math.PI + .63, button: get('pinball-right') },
+    { x: 123, y: 489, home: .29, raised: -.63, button: get('pinball-left') },
+    { x: 285, y: 489, home: Math.PI - .29, raised: Math.PI + .63, button: get('pinball-right') },
   ].map(flip => ({ ...flip, angle: flip.home, held: new Set() }));
-  const length = 64;
-  const ball = { x: 336, y: 527, vx: 0, vy: 0 };
+  const length = 60;
+  const ball = { x: launchX, y: 527, vx: 0, vy: 0 };
   const touches = new Set();
   const lights = new Map();
   const trail = [];
@@ -133,7 +137,7 @@ const numberPinball = (() => {
   }
 
   function park() {
-    Object.assign(ball, { x: 336, y: 527, vx: 0, vy: 0 });
+    Object.assign(ball, { x: launchX, y: 527, vx: 0, vy: 0 });
     launchGuide = undefined;
     touches.clear();
     trail.length = 0;
@@ -466,7 +470,7 @@ const numberPinball = (() => {
       hit('slingshot', id, 50);
     });
     targets.forEach((target, index) => {
-      if (!contact(target.x - 11, target.y, target.x + 11, target.y, 4, .85)) return;
+      if (!contact(target.x - targetHalfLength, target.y, target.x + targetHalfLength, target.y, 4, .85)) return;
       const id = `target-${index}`;
       touching.add(id);
       if (target.lit || touches.has(id)) return;
@@ -489,9 +493,9 @@ const numberPinball = (() => {
     stalled = Math.hypot(ball.vx, ball.vy) < 42 ? stalled + step : 0;
     if (stalled > .8) {
       // A plunger return or a resting ball must keep moving toward play/the drain.
-      if (ball.x > 320) ball.vy = -1020;
+      if (ball.x > launcher.left) ball.vy = -1020;
       else {
-        ball.vx = (ball.x < 180 ? 1 : -1) * 155;
+        ball.vx = (ball.x < drainX ? 1 : -1) * 155;
         ball.vy = ball.y < 460 ? -135 : -105;
       }
       stalled = 0;
@@ -554,7 +558,7 @@ const numberPinball = (() => {
   }
 
   function drawBackdrop() {
-    const background = ctx.createLinearGradient(0, 0, 360, 560);
+    const background = ctx.createLinearGradient(0, 0, width, height);
     background.addColorStop(0, '#10234e');
     background.addColorStop(.58, '#171132');
     background.addColorStop(1, '#081429');
@@ -574,7 +578,7 @@ const numberPinball = (() => {
     ctx.fillRect(0, 0, width, height);
     for (let index = 0; index < 32; index++) {
       const pulse = motion.matches ? .3 : .23 + .22 * Math.sin(clock * (1 + (index % 3) * .4) + index * 5);
-      const x = 21 + index * 73 % 285;
+      const x = 21 + index * 73 % (width - 66);
       const y = 23 + index * 97 % 496;
       disk(x, y, index % 6 ? .8 : 1.6, `rgba(195,235,255,${pulse})`);
     }
@@ -584,8 +588,8 @@ const numberPinball = (() => {
         const radius = 71 + (index % 4) * 7;
         const horizontal = Math.cos(angle) * radius;
         const vertical = Math.sin(angle) * radius * .31;
-        const x = 176 + horizontal * .93 + vertical * .36;
-        const y = 156 - horizontal * .36 + vertical * .93;
+        const x = singularity.x + horizontal * .93 + vertical * .36;
+        const y = singularity.y - horizontal * .36 + vertical * .93;
         disk(x, y, 1.4 + index % 3 * .35, index % 4 ? '#ffcf8055' : '#fff3c6aa');
       }
     }
@@ -611,14 +615,14 @@ const numberPinball = (() => {
     title.addColorStop(0, '#fff4c0');
     title.addColorStop(.52, '#ffcf76');
     title.addColorStop(1, '#e68944');
-    text('BLACK HOLE', 172, 61, '900 27px system-ui', title);
-    text('P I N B A L L', 172, 79, '800 10px system-ui', '#98edff');
-    disk(180, 544, 16, '#030612');
-    halo(180, 544, 18, 14, 0, '#854122', 5);
-    halo(180, 544, 18, 14, 0, '#ffc267', 1.5);
+    text('BLACK HOLE', drainX, 61, '900 26px system-ui', title);
+    text('P I N B A L L', drainX, 79, '800 10px system-ui', '#98edff');
+    disk(drainX, drainY, 16, '#030612');
+    halo(drainX, drainY, 18, 14, 0, '#854122', 5);
+    halo(drainX, drainY, 18, 14, 0, '#ffc267', 1.5);
     for (let y = 170; y < 500; y += 29) {
       const energy = !motion.matches && state === 'live' && (Math.floor(clock * 14 - y / 29) % 5 + 5) % 5 === 0;
-      line([[330, y], [336, y - 6], [342, y]], energy ? '#ffc66c' : '#5fa6cf83', 2.3);
+      line([[launchX - 6, y], [launchX, y - 6], [launchX + 6, y]], energy ? '#ffc66c' : '#5fa6cf83', 2.3);
     }
   }
 
@@ -629,7 +633,7 @@ const numberPinball = (() => {
     ctx.translate(x, y);
     ctx.rotate(motion.matches ? 0 : Math.sin(clock * 1.3) * .045);
     ctx.globalAlpha = on ? .95 : .47;
-    if (!sprite('orbit', -102, -52, 204, 104)) {
+    if (!sprite('orbit', -92, -48, 184, 96)) {
       halo(0, 0, 80, 23, -.32, '#ffaf68', on ? 4 : 2);
     }
     ctx.restore();
@@ -643,13 +647,13 @@ const numberPinball = (() => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(motion.matches ? 0 : clock * (index ? -.8 : .8));
-      if (!sprite(portal.sprite, -22, -22, 44, 44)) {
-        disk(0, 0, 20, '#10132b');
-        halo(0, 0, 19, 19, 0, color, 4);
+      if (!sprite(portal.sprite, -19, -19, 38, 38)) {
+        disk(0, 0, 17, '#10132b');
+        halo(0, 0, 16, 16, 0, color, 4);
         star(0, 0, 9, color);
       }
       ctx.restore();
-      if (livePortals) halo(x, y, 24, 24, 0, color, 2.5);
+      if (livePortals) halo(x, y, 21, 21, 0, color, 2.5);
     }
 
     const { x, y } = satellite;
@@ -659,7 +663,7 @@ const numberPinball = (() => {
     ctx.save();
     ctx.translate(x, y);
     if (!motion.matches) ctx.scale(1, Math.max(.23, Math.abs(Math.cos(spinAngle))));
-    if (!sprite('satellite', -23, -9, 46, 18)) {
+    if (!sprite('satellite', -20, -8, 40, 16)) {
       line([[-19, 0], [19, 0]], '#66bfff', 8);
       disk(0, 0, 5, '#ffc16e');
     }
@@ -693,7 +697,7 @@ const numberPinball = (() => {
   function drawHardware() {
     targets.forEach(({ x, y, lit: enabled }, index) => {
       const on = lit(`target-${index}`);
-      const path = [[x - 11, y], [x + 11, y]];
+      const path = [[x - targetHalfLength, y], [x + targetHalfLength, y]];
       line(path, '#091122', 15);
       line(path, '#80664a', 11);
       line(path, on || enabled ? '#ffdc85' : '#329bc8', 8);
@@ -728,13 +732,13 @@ const numberPinball = (() => {
       const tip = [flip.x + Math.cos(flip.angle) * length, flip.y + Math.sin(flip.angle) * length];
       const path = [[flip.x, flip.y], tip];
       const saveLight = savedFlipper?.index === index && clock < savedFlipper.end;
-      line(path, '#090e22', 20);
+      line(path, '#090e22', 18);
       if (saveLight || flip.held.size) line(path, saveLight ? '#ffce79' : '#95ffff', 17);
       ctx.save();
       ctx.translate(flip.x, flip.y);
       ctx.rotate(flip.angle);
       if (index === 1) ctx.scale(1, -1);
-      const flipperVisible = sprite('flipper', -15, -10, length + 22, 22);
+      const flipperVisible = sprite('flipper', -14, -9, length + 20, 20);
       ctx.restore();
       if (!flipperVisible) {
         line(path, '#567799', 14);
@@ -881,9 +885,9 @@ const numberPinball = (() => {
     const density = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(contentRect.width * density);
     canvas.height = Math.round(contentRect.height * density);
-    prompts.style.setProperty('--pinball-prompt-top', `${454 / height * 100}%`);
-    prompts.style.setProperty('--pinball-prompt-left', `${86 / width * 100}%`);
-    prompts.style.setProperty('--pinball-prompt-right', `${258 / width * 100}%`);
+    prompts.style.setProperty('--pinball-prompt-top', `${(flippers[0].y - 35) / height * 100}%`);
+    prompts.style.setProperty('--pinball-prompt-left', `${flippers[0].x / width * 100}%`);
+    prompts.style.setProperty('--pinball-prompt-right', `${flippers[1].x / width * 100}%`);
     draw();
   }).observe(canvas);
 
