@@ -10,8 +10,7 @@ const numberPinball = (() => {
   const radius = 6.4;
   const step = 1 / 240;
   const speedLimit = 1180;
-  const bumperKick = 395;
-  const hitFlashDuration = .35;
+  const slingshotKick = 314;
   const launcher = { left: width - 40, right: width - 8, gateY: 150, exitY: 112 };
   const launchX = (launcher.left + launcher.right) / 2;
   const drainX = 204;
@@ -26,7 +25,7 @@ const numberPinball = (() => {
   const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
   const scriptUrl = document.currentScript.src;
   const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
-  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'star-gold', 'bumper-impact', 'flipper', 'ball', 'orbit', 'portal-blue', 'portal-pink', 'satellite'].map(name => {
+  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'sling-blue', 'sling-pink', 'sling-flash-blue', 'sling-flash-pink', 'flipper', 'ball', 'orbit', 'portal-blue', 'portal-pink', 'satellite'].map(name => {
     const asset = new Image();
     const url = new URL(`pinball-art/${name}.webp`, scriptUrl);
     if (revision) url.searchParams.set('v', revision);
@@ -44,9 +43,9 @@ const numberPinball = (() => {
     [launcher.left, 443, 347, 521], [347, 521, drainX + 34, 548],
   );
   const bumpers = [
-    { x: 108, y: 183, r: 23, color: colors[0], art: 'star-blue' },
-    { x: 304, y: 216, r: 22, color: colors[1], art: 'star-pink' },
-    { x: 204, y: 297, r: 21, color: colors[2], art: 'star-gold' },
+    { x: 108, y: 183, r: 23, color: colors[0] },
+    { x: 304, y: 216, r: 22, color: colors[1] },
+    { x: 204, y: 297, r: 21, color: colors[2] },
   ];
   const singularity = { x: 218, y: 155 };
   const portals = [
@@ -59,8 +58,8 @@ const numberPinball = (() => {
     [204, 390], [222, 355], [257, 365], [231, 325], [231, 265],
   ];
   const slings = [
-    { edges: [[54, 385, 101, 427], [101, 427, 63, 440], [63, 440, 54, 385]] },
-    { edges: [[354, 383, 307, 427], [307, 427, 345, 440], [345, 440, 354, 383]] },
+    { edges: [[54, 385, 101, 427], [101, 427, 63, 440], [63, 440, 54, 385]], tone: 'blue', color: '#78eaff' },
+    { edges: [[354, 383, 307, 427], [307, 427, 345, 440], [345, 440, 354, 383]], tone: 'pink', color: '#fdb1ff' },
   ];
   const targets = [166, 204, 242].map(x => ({ x, y: 107, lit: false }));
   const targetHalfLength = 9;
@@ -301,10 +300,10 @@ const numberPinball = (() => {
 
   function hit(type, id, points) {
     if (touches.has(id)) return;
-    lights.set(id, clock + hitFlashDuration);
+    lights.set(id, clock + .35);
     const index = Number(id.split('-').at(-1));
     const point = type === 'bumper' ? bumpers[index] : type === 'target' ? targets[index] : ball;
-    sparkle(point, type === 'bumper' ? colors[index] : colors[2]);
+    sparkle(point, type === 'bumper' ? colors[index] : type === 'slingshot' ? slings[index].color : colors[2]);
     award(type, id, points);
     if (type === 'bumper') lightConstellation(index);
   }
@@ -392,7 +391,7 @@ const numberPinball = (() => {
     const dy = ball.y - bumper.y;
     const distance = Math.hypot(dx, dy);
     if (distance >= radius + bumper.r) return false;
-    rebound(distance ? dx / distance : 0, distance ? dy / distance : -1, radius + bumper.r - distance, .86, bumperKick);
+    rebound(distance ? dx / distance : 0, distance ? dy / distance : -1, radius + bumper.r - distance, .86, 360);
     return true;
   }
 
@@ -465,7 +464,7 @@ const numberPinball = (() => {
       hit('bumper', id, 100);
     });
     slings.forEach(({ edges }, index) => {
-      const contacts = edges.map(edge => contact(...edge, 4, .9, 285));
+      const contacts = edges.map(edge => contact(...edge, 4, .9, slingshotKick));
       if (!contacts.some(Boolean)) return;
       const id = `slingshot-${index}`;
       touching.add(id);
@@ -696,6 +695,47 @@ const numberPinball = (() => {
     }
   }
 
+  function fitTriangleArt(name, source, destination) {
+    const [[u, v], [u1, v1], [u2, v2]] = source;
+    const [[x, y], [x1, y1], [x2, y2]] = destination;
+    const determinant = (u1 - u) * (v2 - v) - (u2 - u) * (v1 - v);
+    const a = ((x1 - x) * (v2 - v) - (x2 - x) * (v1 - v)) / determinant;
+    const b = ((y1 - y) * (v2 - v) - (y2 - y) * (v1 - v)) / determinant;
+    const c = ((x2 - x) * (u1 - u) - (x1 - x) * (u2 - u)) / determinant;
+    const d = ((y2 - y) * (u1 - u) - (y1 - y) * (u2 - u)) / determinant;
+    ctx.save();
+    ctx.transform(a, b, c, d, x - a * u - c * v, y - b * u - d * v);
+    const drawn = sprite(name, 0, 0, 1, 1);
+    ctx.restore();
+    return drawn;
+  }
+
+  function drawSlingshot({ edges, tone, color }, index) {
+    const vertices = edges.map(([x, y]) => [x, y]);
+    const polygon = [...vertices, vertices[0]];
+    const now = Math.max(0, (lights.get(`slingshot-${index}`) ?? 0) - clock);
+    const source = [[.09, .085], [.89, .91], [.24, .91]];
+    line(polygon, '#0b1330', 12);
+    if (!fitTriangleArt(`sling-${tone}`, source, vertices)) {
+      line(polygon, '#645298', 8);
+      line(polygon, color, 3);
+      for (const [x, y] of vertices) disk(x, y, 3.1, '#ffd88d');
+    }
+    if (!now) return;
+    line(polygon, '#fff5d1', 1.7);
+    if (motion.matches) return;
+    const [[ax, ay], [bx, by]] = vertices;
+    const length = Math.hypot(bx - ax, by - ay);
+    const progress = 1 - now / .35;
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(Math.atan2(by - ay, bx - ax));
+    ctx.globalAlpha = now / .35;
+    sprite(`sling-flash-${tone}`, -7 - progress * 7, -7 - progress * 6,
+      length + 14 + progress * 14, 14 + progress * 12);
+    ctx.restore();
+  }
+
   function drawHardware() {
     targets.forEach(({ x, y, lit: enabled }, index) => {
       const on = lit(`target-${index}`);
@@ -706,38 +746,23 @@ const numberPinball = (() => {
       line(path, on ? '#fff9d8' : '#9defff', 2.5);
       disk(x, y + 14, 2.3, enabled ? '#fff2ab' : '#526181');
     });
-    bumpers.forEach(({ x, y, r, color, art: bumperArt }, index) => {
-      const remaining = Math.max(0, (lights.get(`bumper-${index}`) ?? 0) - clock);
-      const hit = remaining > 0;
-      const animate = hit && !motion.matches;
-      const age = 1 - remaining / hitFlashDuration;
-      const bounce = animate ? Math.sin(age * 3 * Math.PI) * (1 - age) * .14 : 0;
+    bumpers.forEach(({ x, y, r, color }, index) => {
+      const on = lit(`bumper-${index}`);
       disk(x, y + 3, r + 4, '#03091dbb');
-      if (animate) {
-        ctx.save();
-        ctx.globalAlpha = (1 - age) * .85;
-        const spread = r * (1.05 + age * 1.15);
-        if (!sprite('bumper-impact', x - spread, y - spread, spread * 2, spread * 2)) {
-          halo(x, y, spread, spread, 0, color, 1.8);
-        }
-        ctx.restore();
+      if (on) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = motion.matches ? 0 : 12;
+        disk(x, y, r + 5, color);
+        ctx.shadowBlur = 0;
       }
-      if (hit) halo(x, y, r + 2, r + 2, 0, color, animate ? 1.4 + (1 - age) * 2.8 : 2);
-      const size = r * (1 + bounce);
-      if (!sprite(bumperArt, x - size, y - size, size * 2, size * 2)) {
-        disk(x, y, size, '#24385b');
-        halo(x, y, size - 3, size - 3, 0, color, 3);
-        star(x, y, size * .75, color);
+      if (!sprite(index === 1 ? 'star-pink' : 'star-blue', x - r, y - r, r * 2, r * 2)) {
+        disk(x, y, r, '#24385b');
+        halo(x, y, r - 3, r - 3, 0, color, 3);
+        star(x, y, r * .78, '#ffd477');
       }
+      if (on) halo(x, y, r + 1, r + 1, 0, '#fff1b4', 2);
     });
-    slings.forEach(({ edges }, index) => {
-      const vertices = edges.map(([x, y]) => [x, y]);
-      const polygon = [...vertices, vertices[0]];
-      line(polygon, '#0b1330', 12);
-      line(polygon, '#645298', 8);
-      line(polygon, lit(`slingshot-${index}`) ? '#fff5d1' : '#db8df0', 3);
-      for (const [x, y] of vertices) disk(x, y, 3.1, '#ffd88d');
-    });
+    slings.forEach(drawSlingshot);
     for (const [index, flip] of flippers.entries()) {
       const tip = [flip.x + Math.cos(flip.angle) * length, flip.y + Math.sin(flip.angle) * length];
       const path = [[flip.x, flip.y], tip];
