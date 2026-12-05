@@ -108,8 +108,8 @@ body.in-battle{overflow:hidden}
 .race-meter{position:absolute;top:8px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:#0f1926;color:#eaf2f9;font-size:13px;font-weight:700}
 .race-meter meter{width:72px}
 .race-meter meter::-webkit-meter-optimum-value{background:#f7c249}
-.race-answer-row{display:grid;grid-template-columns:1.45fr 1fr auto;align-items:center;gap:7px;width:min(100%,375px);margin:auto}
-#race-question{font-size:clamp(23px,5vw,33px);font-weight:800;white-space:nowrap}
+.race-answer-row{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;align-items:center;gap:7px;width:min(100%,460px);margin:auto}
+#race-question{font-size:clamp(31px,9vw,52px);line-height:1.05;font-weight:900;white-space:nowrap}
 #race-answer{min-height:34px;border:1px solid #607187;border-radius:9px;background:#101725;color:#ffda75;font-size:22px;font-weight:800}
 #race-clear{padding:4px 8px}
 #race-feedback{font-size:13px;color:#d6e3ee;min-height:1.4em;margin:4px 0}
@@ -159,19 +159,19 @@ body.in-battle{overflow:hidden}
 #farm-reset,#farm-reset-apply{color:#ffd2d2;border-color:#87545e}
 #farm-reset-confirm{margin-top:9px;padding:8px;border:1px solid #87545e;border-radius:9px}
 
-.farm-answer-row,.farm-practice-actions,.farm-controls .keypad{width:min(100%,460px)}
-.farm-controls .keypad{gap:7px}
-.farm-controls .keypad button{min-height:44px;font-size:24px}
-#farm-answer,#farm-clear,#farm-check{min-height:44px}
+.farm-answer-row,.farm-practice-actions,.farm-controls .keypad,.race-controls .keypad{width:min(100%,460px)}
+.farm-controls .keypad,.race-controls .keypad{gap:7px}
+.farm-controls .keypad button,.race-controls .keypad button{min-height:44px;font-size:24px}
+#farm-answer,#farm-clear,#farm-check,#race-answer,#race-clear{min-height:44px}
 #farm-answer{display:grid;place-items:center}
 #farm-check{min-width:82px;padding-inline:14px;font-size:17px}
 
 @media (orientation:portrait) and (min-height:600px){
-  .farm-controls{padding-top:9px}
-  .farm-controls .keypad{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .farm-controls .keypad button{min-height:clamp(50px,8.5dvh,76px);font-size:clamp(26px,4dvh,34px)}
-  .farm-controls .keypad button:last-child{grid-column:2}
-  #farm-answer,#farm-clear,#farm-check{min-height:49px}
+  .farm-controls,.race-controls{padding-top:9px}
+  .farm-controls .keypad,.race-controls .keypad{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .farm-controls .keypad button,.race-controls .keypad button{min-height:clamp(50px,8.5dvh,76px);font-size:clamp(26px,4dvh,34px)}
+  .farm-controls .keypad button:last-child,.race-controls .keypad button:last-child{grid-column:2}
+  #farm-answer,#farm-clear,#farm-check,#race-answer,#race-clear{min-height:49px}
 }
 
 @media (orientation:landscape) and (max-height:500px){
@@ -272,3 +272,23 @@ body.in-battle{overflow:hidden}
 #pinball-clear{min-height:34px;padding:4px 10px}
 #pinball-keypad button{min-height:clamp(38px,7dvh,53px);background:#263d68;border-color:#537ca0;font-size:24px}
 #pinball-keypad button:active{background:#476a94}
+
+#race-answer{display:grid;place-items:center}
+#race-garage-button{padding:4px 7px;min-height:30px;font-size:12px}
+#race-garage{width:min(410px,calc(100vw - 26px));max-height:calc(100dvh - 24px);color:#fff8e7;background:#192635;border-color:#557086}
+#race-garage::backdrop{background:#081018c9}
+#race-car-preview{display:block;width:min(100%,230px);height:auto;margin:6px auto;background:#22394c;border-radius:10px}
+#race-car-types{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+#race-car-types button{padding:6px 9px}
+#race-car-types button[aria-pressed=true]{background:#395d79;border-color:#a4e2ff}
+.race-paint{display:flex;gap:14px;justify-content:center;align-items:center;margin:10px 0}
+#race-color-wheel{position:relative;width:110px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:radial-gradient(circle,#fff,transparent 70%),conic-gradient(from 90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#race-color-marker{position:absolute;width:12px;height:12px;border:2px solid white;border-radius:50%;box-shadow:0 0 2px 1px #111;translate:-50% -50%;pointer-events:none}
+.race-paint-fields{min-width:0;display:grid;justify-items:start;gap:3px;font-size:13px;text-align:left}
+#race-car-color{width:48px;height:32px;padding:2px;cursor:pointer}
+#race-paint-brightness{width:min(100%,115px)}
+@media (orientation:landscape) and (max-height:500px){
+  .race-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:14px;align-items:center}
+  .race-controls .keypad{grid-column:2;grid-row:1/3}
+  #race-question{font-size:clamp(28px,9dvh,42px)}
+}

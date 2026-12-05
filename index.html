@@ -90,8 +90,8 @@
       </div>
     </div>
     <div class="race-course">
-      <canvas id="race-track" role="img" aria-label="Top-down circuit with a yellow player car racing four rivals"></canvas>
-      <div class="race-meter"><span id="race-round">Round 1</span><label for="race-speed">Speed</label><meter id="race-speed" min="0" max="1" value="0"></meter></div>
+      <canvas id="race-track" role="img" aria-label="Top-down circuit with your car racing four rivals"></canvas>
+      <div class="race-meter"><span id="race-round">Round 1</span><label for="race-speed">Speed</label><meter id="race-speed" min="0" max="1" value="0"></meter><button type="button" class="secondary" id="race-garage-button" aria-controls="race-garage">Garage</button></div>
       <div class="battle-overlay" id="race-result" hidden>
         <div class="battle-dialog">
           <h2>Race finished!</h2>
@@ -202,6 +202,21 @@
       </div>
     </div>
   </section>
+  <dialog class="battle-dialog" id="race-garage" aria-labelledby="race-garage-title">
+    <h2 id="race-garage-title">Garage</h2>
+    <canvas id="race-car-preview" width="360" height="156" role="img" aria-label="Your car preview"></canvas>
+    <div id="race-car-types" aria-label="Car type"></div>
+    <div class="race-paint">
+      <div id="race-color-wheel" aria-hidden="true"><span id="race-color-marker"></span></div>
+      <div class="race-paint-fields">
+        <label for="race-car-color">Paint color</label>
+        <input type="color" id="race-car-color" value="#ffcc52">
+        <label for="race-paint-brightness">Brightness</label>
+        <input type="range" id="race-paint-brightness" min="0" max="100" value="100">
+      </div>
+    </div>
+    <button type="button" class="primary" id="race-garage-done">Done</button>
+  </dialog>
   <dialog class="battle-dialog" id="farm-progress" aria-labelledby="farm-progress-title">
     <h2 id="farm-progress-title">Farm mastery</h2>
     <p>A fact is mastered after 5 unaided correct answers, each under 5 seconds.</p>
