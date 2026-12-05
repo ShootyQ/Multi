@@ -10,7 +10,14 @@ const numberPinball = (() => {
   const radius = 7;
   const step = 1 / 240;
   const speedLimit = 1180;
-  const launcher = { left: 320, right: 352, gateY: 150 };
+  const launcher = { left: 320, right: 352, gateY: 150, exitY: 112 };
+  const launchProfiles = [
+    { speed: 906, left: 205 },
+    { speed: 1012, left: 395 },
+    { speed: 1095, left: 275 },
+    { speed: 956, left: 490 },
+    { speed: 1130, left: 345 },
+  ];
   const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
   const scriptUrl = document.currentScript.src;
   const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
@@ -79,6 +86,8 @@ const numberPinball = (() => {
   let deadline;
   let savedFlipper;
   let gateOpenUntil = 0;
+  let nextLaunch = Math.floor(Math.random() * launchProfiles.length);
+  let launchGuide;
   let orbitReadyAt = 0;
   let portalsReadyAt = 0;
   let constellation = 0;
@@ -125,6 +134,7 @@ const numberPinball = (() => {
 
   function park() {
     Object.assign(ball, { x: 336, y: 527, vx: 0, vy: 0 });
+    launchGuide = undefined;
     touches.clear();
     trail.length = 0;
     releaseAll();
@@ -137,7 +147,9 @@ const numberPinball = (() => {
     hasLaunched = true;
     park();
     state = 'live';
-    ball.vy = -1040;
+    launchGuide = launchProfiles[nextLaunch];
+    nextLaunch = (nextLaunch + 1) % launchProfiles.length;
+    ball.vy = -launchGuide.speed;
     stalled = 0;
     get('pinball-status').textContent = 'Flip to keep the ball in play.';
     get('pinball-stats').focus();
@@ -422,6 +434,11 @@ const numberPinball = (() => {
     ball.x += ball.vx * step;
     ball.y += ball.vy * step;
     guardLaunchLane(previousY);
+    if (launchGuide && ball.vy < 0 && previousY >= launcher.exitY && ball.y <= launcher.exitY) {
+      // Model the angled exit ramp without making the ball hit the same rail shot every time.
+      ball.vx = -launchGuide.left;
+      launchGuide = undefined;
+    }
 
     for (const rail of rails) contact(...rail, 3, .82);
     crossWormhole();
@@ -745,10 +762,9 @@ const numberPinball = (() => {
 
   function draw() {
     if (!canvas.width || !canvas.height) return;
-    const scale = Math.min(canvas.width / (width + 12), canvas.height / (height + 12));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(scale, 0, 0, scale, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2);
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     drawBackdrop();
     drawFeatures();
     drawHardware();
@@ -865,13 +881,9 @@ const numberPinball = (() => {
     const density = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(contentRect.width * density);
     canvas.height = Math.round(contentRect.height * density);
-    const scale = Math.min(contentRect.width / (width + 12), contentRect.height / (height + 12));
-    const offsetX = (contentRect.width - width * scale) / 2;
-    const offsetY = (contentRect.height - height * scale) / 2;
-    prompts.style.setProperty('--pinball-prompt-top', `${offsetY + 454 * scale}px`);
-    const middle = contentRect.width / 2;
-    prompts.style.setProperty('--pinball-prompt-left', `${Math.min(offsetX + 86 * scale, middle - 58)}px`);
-    prompts.style.setProperty('--pinball-prompt-right', `${Math.max(offsetX + 258 * scale, middle + 58)}px`);
+    prompts.style.setProperty('--pinball-prompt-top', `${454 / height * 100}%`);
+    prompts.style.setProperty('--pinball-prompt-left', `${86 / width * 100}%`);
+    prompts.style.setProperty('--pinball-prompt-right', `${258 / width * 100}%`);
     draw();
   }).observe(canvas);
 
