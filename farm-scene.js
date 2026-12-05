@@ -258,9 +258,19 @@ const farmScene = (() => {
   }
 
   function update(rewards, earned = -1) {
+    if (rewards < total) {
+      area = 0;
+      areaSelect.value = '0';
+      transfers = [];
+      track.clear();
+      selectAnimal();
+    }
     total = rewards;
     const overflow = Math.max(0, total - penTotal);
     const pages = Math.ceil(overflow / pastureCapacity);
+    while (areaSelect.options.length > pages + 1) {
+      areaSelect.remove(areaSelect.options.length - 1);
+    }
     for (let page = areaSelect.options.length; page <= pages; page++) {
       areaSelect.add(new Option(`Pasture ${page}`, page));
     }

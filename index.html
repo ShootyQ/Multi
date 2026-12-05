@@ -156,6 +156,12 @@
     <select id="farm-table-report"></select>
     <ul id="farm-facts"></ul>
     <button type="button" class="secondary" id="farm-progress-close">Back to farm</button>
+    <button type="button" class="secondary" id="farm-reset" aria-controls="farm-reset-confirm" aria-expanded="false">Reset farm and progress</button>
+    <div id="farm-reset-confirm" hidden>
+      <p>This removes every animal and clears farm mastery on this browser.</p>
+      <button type="button" class="secondary" id="farm-reset-cancel">Cancel</button>
+      <button type="button" class="secondary" id="farm-reset-apply">Erase farm and progress</button>
+    </div>
   </dialog>
   <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">
       <form id="tables-form">

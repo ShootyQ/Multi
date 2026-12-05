@@ -155,3 +155,6 @@ body.in-battle{overflow:hidden}
 #farm-facts{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;gap:5px;margin:9px 0}
 #farm-facts li{display:flex;justify-content:space-between;gap:4px;padding:4px 6px;background:#2a2148;border-radius:6px}
 #farm-facts .mastered{background:#254c39;color:#e3ffdb}
+
+#farm-reset,#farm-reset-apply{color:#ffd2d2;border-color:#87545e}
+#farm-reset-confirm{margin-top:9px;padding:8px;border:1px solid #87545e;border-radius:9px}

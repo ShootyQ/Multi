@@ -143,7 +143,7 @@ const multiplicationFarm = (() => {
       return;
     }
     get('farm-milestone').hidden = true;
-    feedback.textContent = 'Answer to welcome an animal to the farm.';
+    feedback.textContent = 'Answer correctly in under 5 seconds without a hint to earn an animal.';
     nextQuestion();
   }
 
@@ -177,22 +177,23 @@ const multiplicationFarm = (() => {
       return;
     }
 
-    const earned = saved.rewards;
-    saved.rewards++;
-    saved.animals.birth[earned] = Date.now();
     const fast = !assisted && responseTime < speedTarget;
+    const equation = `${a} × ${b} = ${product}.`;
     if (fast) {
+      const earned = saved.rewards++;
+      saved.animals.birth[earned] = Date.now();
       saved.fast[key] = Math.min(goal, fastCount(question) + 1);
-    } else if (fastCount(question) < goal) {
-      repeatAfter.set(key, turns + 2);
+      saveFarm();
+      renderFarm(earned);
+      updateProgress();
+      const mastery = fastCount(question) < goal ? ` · ${fastCount(question)}/5 fast` : '';
+      const pasture = farmScene.pastureFor(earned);
+      const relocation = pasture ? ` · Herd member moved to Pasture ${pasture}` : '';
+      feedback.textContent = `${equation} +1 ${farmScene.speciesName(earned)}${mastery}${relocation}`;
+    } else {
+      if (fastCount(question) < goal) repeatAfter.set(key, turns + 2);
+      feedback.textContent = `${equation} Correct! Earn an animal with a fast answer without a hint.`;
     }
-    saveFarm();
-    renderFarm(earned);
-    updateProgress();
-    const mastery = fast && fastCount(question) < goal ? ` · ${fastCount(question)}/5 fast` : '';
-    const pasture = farmScene.pastureFor(earned);
-    const relocation = pasture ? ` · Herd member moved to Pasture ${pasture}` : '';
-    feedback.textContent = `${a} × ${b} = ${product}. +1 ${farmScene.speciesName(earned)}${mastery}${relocation}`;
     if (table && masteredCount(table) === numbers.length) {
       showMilestone(table < numbers.length ? table : 0);
     } else {
@@ -238,7 +239,7 @@ const multiplicationFarm = (() => {
     get('farm-milestone').hidden = true;
     nextQuestion();
     updateProgress();
-    feedback.textContent = 'Review any fact to grow your farm.';
+    feedback.textContent = 'Answer correctly in under 5 seconds without a hint to grow your farm.';
     get('farm-title').focus();
   });
   get('farm-progress-button').addEventListener('click', () => {
@@ -249,7 +250,34 @@ const multiplicationFarm = (() => {
   });
   reportTable.addEventListener('change', renderReport);
   get('farm-progress-close').addEventListener('click', () => report.close());
-  report.addEventListener('close', syncTimer);
+  function showResetConfirmation(show) {
+    get('farm-reset-confirm').hidden = !show;
+    get('farm-reset').setAttribute('aria-expanded', String(show));
+  }
+
+  get('farm-reset').addEventListener('click', () => {
+    showResetConfirmation(true);
+    get('farm-reset-cancel').focus();
+  });
+  get('farm-reset-cancel').addEventListener('click', () => {
+    showResetConfirmation(false);
+    get('farm-reset').focus();
+  });
+  get('farm-reset-apply').addEventListener('click', () => {
+    saved = { fast: {}, rewards: 0 };
+    initAnimalRecords();
+    turns = 0;
+    lastSeen.clear();
+    repeatAfter.clear();
+    renderFarm();
+    startTable();
+    report.close();
+    get('farm-title').focus();
+  });
+  report.addEventListener('close', () => {
+    showResetConfirmation(false);
+    syncTimer();
+  });
   document.addEventListener('visibilitychange', syncTimer);
   document.addEventListener('keydown', (event) => {
     if (section.hidden || report.open || mode !== 'question' || event.ctrlKey || event.metaKey || event.altKey) return;
