@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir _site
           cp styles.css game.js racers.js farm.js farm-scene.js farm-trials.js pinball.js earth-defense.jpg _site/
+          cp -R pinball-art _site/
           # Give each release its own asset URLs so cached scripts and styles match the page.
           cp game.js "_site/game-${GITHUB_SHA}.js"
           cp racers.js "_site/racers-${GITHUB_SHA}.js"

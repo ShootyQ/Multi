@@ -10,7 +10,16 @@ const numberPinball = (() => {
   const radius = 7;
   const step = 1 / 240;
   const speedLimit = 1180;
-  const colors = ['#5ee7f8', '#d193ff', '#ffca70'];
+  const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
+  const scriptUrl = document.currentScript.src;
+  const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
+  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'flipper', 'ball'].map(name => {
+    const asset = new Image();
+    const url = new URL(`pinball-art/${name}.webp`, scriptUrl);
+    if (revision) url.searchParams.set('v', revision);
+    asset.src = url.href;
+    return [name, asset];
+  }));
   const layout = [
     [8, 442], [8, 107], [23, 63], [54, 32], [109, 13],
     [253, 13], [304, 29], [332, 52], [352, 96], [352, 548],
@@ -40,6 +49,7 @@ const numberPinball = (() => {
   const touches = new Set();
   const lights = new Map();
   const trail = [];
+  const sparks = [];
   let frame;
   let previous;
   let accumulator = 0;
@@ -223,6 +233,7 @@ const numberPinball = (() => {
     bankResetAt = 0;
     for (const target of targets) target.lit = false;
     lights.clear();
+    sparks.length = 0;
     park();
     get('pinball-result').hidden = true;
     setOpeningQuestion();
@@ -232,6 +243,11 @@ const numberPinball = (() => {
   function hit(type, id, points) {
     if (touches.has(id)) return;
     lights.set(id, clock + .35);
+    if (!motion.matches) {
+      const index = Number(id.split('-').at(-1));
+      const point = type === 'bumper' ? bumpers[index] : type === 'target' ? targets[index] : ball;
+      sparks.push({ x: point.x, y: point.y, color: type === 'bumper' ? colors[index] : colors[2], start: clock });
+    }
     score += points;
     updateHud();
     emit(type, { id, points, score });
@@ -370,72 +386,184 @@ const numberPinball = (() => {
     return clock < (lights.get(id) ?? 0);
   }
 
-  function draw() {
-    if (!canvas.width || !canvas.height) return;
-    const scale = Math.min(canvas.width / (width + 12), canvas.height / (height + 12));
-    if (!scale) return;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(scale, 0, 0, scale, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2);
+  function sprite(name, x, y, w, h) {
+    const asset = art[name];
+    if (!asset.complete || !asset.naturalWidth) return false;
+    ctx.drawImage(asset, x, y, w, h);
+    return true;
+  }
+
+  function halo(x, y, rx, ry, angle, color, weight) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, angle, 0, 2 * Math.PI);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.stroke();
+  }
+
+  function star(x, y, size, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let index = 0; index < 10; index++) {
+      const angle = index * Math.PI / 5 - Math.PI / 2;
+      const distance = size * (index % 2 ? .44 : 1);
+      ctx.lineTo(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawBackdrop() {
     const background = ctx.createLinearGradient(0, 0, 360, 560);
     background.addColorStop(0, '#10234e');
-    background.addColorStop(.58, '#171c46');
-    background.addColorStop(1, '#0a142d');
+    background.addColorStop(.58, '#171132');
+    background.addColorStop(1, '#081429');
     ctx.fillStyle = background;
     ctx.beginPath();
-    ctx.roundRect(4, 8, 352, 546, 23);
+    ctx.roundRect(0, 4, width, height - 5, 25);
     ctx.fill();
-    for (let index = 0; index < 43; index++) {
-      disk(19 + (index * 71 % 306), 29 + (index * 97 % 457), index % 7 ? .9 : 1.5, '#c5ddff70');
+    ctx.save();
+    ctx.clip();
+    sprite('playfield', 0, 0, width, height);
+    const edge = ctx.createLinearGradient(0, 0, 0, height);
+    edge.addColorStop(0, '#050a20da');
+    edge.addColorStop(.15, '#040a1907');
+    edge.addColorStop(.7, '#040a1910');
+    edge.addColorStop(1, '#030919aa');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, width, height);
+    for (let index = 0; index < 32; index++) {
+      const pulse = motion.matches ? .3 : .23 + .22 * Math.sin(clock * (1 + (index % 3) * .4) + index * 5);
+      const x = 21 + index * 73 % 285;
+      const y = 23 + index * 97 % 496;
+      disk(x, y, index % 6 ? .8 : 1.6, `rgba(195,235,255,${pulse})`);
     }
-    for (const [x, y, r] of [[172, 210, 132], [172, 210, 146], [172, 370, 53]]) {
-      ctx.strokeStyle = '#759bca2d';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, 2 * Math.PI);
-      ctx.stroke();
+    if (!motion.matches) {
+      for (let index = 0; index < 15; index++) {
+        const angle = clock * .9 + index * 2.39;
+        const radius = 71 + (index % 4) * 7;
+        const horizontal = Math.cos(angle) * radius;
+        const vertical = Math.sin(angle) * radius * .31;
+        const x = 176 + horizontal * .93 + vertical * .36;
+        const y = 156 - horizontal * .36 + vertical * .93;
+        disk(x, y, 1.4 + index % 3 * .35, index % 4 ? '#ffcf8055' : '#fff3c6aa');
+      }
     }
-    for (const [ax, ay, bx, by] of rails) {
-      line([[ax, ay], [bx, by]], '#253862', 11);
-      line([[ax, ay], [bx, by]], '#5bc9e7', 3);
-    }
-    text('SPACE STATION', 172, 62, '800 23px system-ui', '#eff8ff');
-    text('PINBALL', 172, 83, '750 11px system-ui', '#6de3ff');
-    text('▼', 180, 547, 'bold 19px system-ui', '#f69cb3');
-    for (let y = 172; y < 500; y += 26) line([[330, y], [336, y - 5], [342, y]], '#6c93cb70', 2);
+    ctx.restore();
 
+    // The chrome and light strips use the same paths as the physical rails.
+    for (const [ax, ay, bx, by] of rails) {
+      const path = [[ax, ay], [bx, by]];
+      line(path, '#071022', 12);
+      line(path, '#3f587f', 8);
+      line(path, '#71bdd9', 4);
+      line(path, '#a8f5f9', 1.4);
+    }
+    const title = ctx.createLinearGradient(0, 38, 0, 74);
+    title.addColorStop(0, '#fff4c0');
+    title.addColorStop(.52, '#ffcf76');
+    title.addColorStop(1, '#e68944');
+    text('BLACK HOLE', 172, 61, '900 27px system-ui', title);
+    text('P I N B A L L', 172, 79, '800 10px system-ui', '#98edff');
+    disk(180, 544, 16, '#030612');
+    halo(180, 544, 18, 14, 0, '#854122', 5);
+    halo(180, 544, 18, 14, 0, '#ffc267', 1.5);
+    for (let y = 170; y < 500; y += 29) {
+      const energy = !motion.matches && state === 'live' && (Math.floor(clock * 14 - y / 29) % 5 + 5) % 5 === 0;
+      line([[330, y], [336, y - 6], [342, y]], energy ? '#ffc66c' : '#5fa6cf83', 2.3);
+    }
+  }
+
+  function drawHardware() {
     targets.forEach(({ x, y, lit: enabled }, index) => {
       const on = lit(`target-${index}`);
-      line([[x - 11, y], [x + 11, y]], '#020a1c', 12);
-      line([[x - 11, y], [x + 11, y]], on || enabled ? colors[2] : '#7a596e', 7);
-      disk(x, y + 17, 2.5, enabled ? '#fff2ab' : '#526181');
+      const path = [[x - 11, y], [x + 11, y]];
+      line(path, '#091122', 15);
+      line(path, '#80664a', 11);
+      line(path, on || enabled ? '#ffdc85' : '#329bc8', 8);
+      line(path, on ? '#fff9d8' : '#9defff', 2.5);
+      disk(x, y + 14, 2.3, enabled ? '#fff2ab' : '#526181');
     });
     bumpers.forEach(({ x, y, r, color }, index) => {
       const on = lit(`bumper-${index}`);
-      ctx.shadowColor = color;
-      ctx.shadowBlur = on && !motion.matches ? 16 : 0;
-      disk(x, y, r + 5, on ? '#e5f7ff' : '#263455');
-      disk(x, y, r, color);
-      disk(x + 3, y + 3, r - 5, on ? '#f2f6ff' : '#6179a496');
-      disk(x - 9, y - 10, r / 3, '#f6f4ff85');
-      ctx.shadowBlur = 0;
-      text('100', x, y + 5, '800 12px system-ui', '#101a34');
+      disk(x, y + 3, r + 4, '#03091dbb');
+      if (on) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = motion.matches ? 0 : 12;
+        disk(x, y, r + 5, color);
+        ctx.shadowBlur = 0;
+      }
+      if (!sprite(index === 1 ? 'star-pink' : 'star-blue', x - r, y - r, r * 2, r * 2)) {
+        disk(x, y, r, '#24385b');
+        halo(x, y, r - 3, r - 3, 0, color, 3);
+        star(x, y, r * .78, '#ffd477');
+      }
+      if (on) halo(x, y, r + 1, r + 1, 0, '#fff1b4', 2);
     });
     slings.forEach(({ edges }, index) => {
-      const polygon = edges.map(([x, y]) => [x, y]);
-      line([...polygon, polygon[0]], lit(`slingshot-${index}`) ? '#fff4cc' : '#ba78ed', 7);
+      const vertices = edges.map(([x, y]) => [x, y]);
+      const polygon = [...vertices, vertices[0]];
+      line(polygon, '#0b1330', 12);
+      line(polygon, '#645298', 8);
+      line(polygon, lit(`slingshot-${index}`) ? '#fff5d1' : '#db8df0', 3);
+      for (const [x, y] of vertices) disk(x, y, 3.1, '#ffd88d');
     });
     for (const [index, flip] of flippers.entries()) {
       const tip = [flip.x + Math.cos(flip.angle) * length, flip.y + Math.sin(flip.angle) * length];
-      line([[flip.x, flip.y], tip], '#23335d', 21);
+      const path = [[flip.x, flip.y], tip];
       const saveLight = savedFlipper?.index === index && clock < savedFlipper.end;
-      line([[flip.x, flip.y], tip], saveLight ? '#ffdd82' : flip.held.size ? '#b4f7ff' : '#5ecde4', 13);
-      disk(flip.x, flip.y, 4, '#effcff');
-    }
-    if (state === 'live' || state === 'ready') {
-      if (state === 'live' && !motion.matches) {
-        trail.forEach(({ x, y }, index) => disk(x, y, (index + 2) * .8, `rgba(152,217,255,${(index + 1) * .04})`));
+      line(path, '#090e22', 20);
+      if (saveLight || flip.held.size) line(path, saveLight ? '#ffce79' : '#95ffff', 17);
+      ctx.save();
+      ctx.translate(flip.x, flip.y);
+      ctx.rotate(flip.angle);
+      if (index === 1) ctx.scale(1, -1);
+      const flipperVisible = sprite('flipper', -15, -10, length + 22, 22);
+      ctx.restore();
+      if (!flipperVisible) {
+        line(path, '#567799', 14);
+        line(path, '#b7e6f4', 9);
+        disk(flip.x, flip.y, 4, '#effcff');
       }
+    }
+  }
+
+  function drawSparks() {
+    while (sparks.length && clock - sparks[0].start > .38) sparks.shift();
+    if (motion.matches) return;
+    for (const { x, y, color, start } of sparks) {
+      const progress = (clock - start) / .38;
+      ctx.globalAlpha = (1 - progress) * .9;
+      halo(x, y, 21 + progress * 24, 21 + progress * 24, 0, color, 1.5);
+      for (let index = 0; index < 7; index++) {
+        const angle = index * 2 * Math.PI / 7 + start;
+        const distance = 19 + progress * 41;
+        star(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 4 * (1 - progress), color);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    if (!canvas.width || !canvas.height) return;
+    const scale = Math.min(canvas.width / (width + 12), canvas.height / (height + 12));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2);
+    drawBackdrop();
+    drawHardware();
+    drawSparks();
+    if (state !== 'live' && state !== 'ready') return;
+    if (state === 'live' && !motion.matches && trail.length > 1) {
+      ctx.save();
+      trail.forEach((point, index) => {
+        const next = trail[index + 1] ?? ball;
+        ctx.globalAlpha = (index + 1) / (trail.length + 2);
+        line([[point.x, point.y], [next.x, next.y]], '#529dff', 2 + index * .65);
+      });
+      ctx.restore();
+    }
+    if (!sprite('ball', ball.x - radius, ball.y - radius, radius * 2, radius * 2)) {
       const chrome = ctx.createRadialGradient(ball.x - 2, ball.y - 3, 0, ball.x, ball.y, radius);
       chrome.addColorStop(0, '#fff');
       chrome.addColorStop(.45, '#d9edff');
