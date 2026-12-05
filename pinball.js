@@ -14,7 +14,7 @@ const numberPinball = (() => {
   const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
   const scriptUrl = document.currentScript.src;
   const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
-  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'flipper', 'ball'].map(name => {
+  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'flipper', 'ball', 'orbit', 'portal-blue', 'portal-pink', 'satellite'].map(name => {
     const asset = new Image();
     const url = new URL(`pinball-art/${name}.webp`, scriptUrl);
     if (revision) url.searchParams.set('v', revision);
@@ -35,6 +35,16 @@ const numberPinball = (() => {
     { x: 103, y: 181, r: 28, color: colors[0] },
     { x: 231, y: 210, r: 27, color: colors[1] },
     { x: 171, y: 294, r: 25, color: colors[2] },
+  ];
+  const singularity = { x: 176, y: 155 };
+  const portals = [
+    { x: 57, y: 93, sprite: 'portal-blue', color: '#67eeff', dx: 1, dy: .38 },
+    { x: 269, y: 324, sprite: 'portal-pink', color: '#f89fff', dx: -.9, dy: -.46 },
+  ];
+  const satellite = { x: 96, y: 320 };
+  const rocketConstellation = [
+    [172, 225], [145, 265], [145, 325], [116, 365], [154, 355],
+    [172, 390], [190, 355], [225, 365], [199, 325], [199, 265],
   ];
   const slings = [
     { edges: [[39, 368, 95, 425], [95, 425, 50, 437], [50, 437, 39, 368]] },
@@ -69,6 +79,13 @@ const numberPinball = (() => {
   let deadline;
   let savedFlipper;
   let gateOpenUntil = 0;
+  let orbitReadyAt = 0;
+  let portalsReadyAt = 0;
+  let constellation = 0;
+  let constellationEnds = 0;
+  let spinAngle = 0;
+  let spinSpeed = 0;
+  let satelliteReadyAt = 0;
 
   function emit(type, detail = {}) {
     section.dispatchEvent(new CustomEvent('pinball:playfield', { bubbles: true, detail: { type, ...detail } }));
@@ -235,7 +252,8 @@ const numberPinball = (() => {
     bankResetAt = 0;
     for (const target of targets) target.lit = false;
     lights.clear();
-    gateOpenUntil = 0;
+    gateOpenUntil = orbitReadyAt = portalsReadyAt = constellationEnds = satelliteReadyAt = 0;
+    constellation = spinAngle = spinSpeed = 0;
     sparks.length = 0;
     park();
     get('pinball-result').hidden = true;
@@ -243,17 +261,86 @@ const numberPinball = (() => {
     get('pinball-stats').focus();
   }
 
-  function hit(type, id, points) {
-    if (touches.has(id)) return;
-    lights.set(id, clock + .35);
-    if (!motion.matches) {
-      const index = Number(id.split('-').at(-1));
-      const point = type === 'bumper' ? bumpers[index] : type === 'target' ? targets[index] : ball;
-      sparks.push({ x: point.x, y: point.y, color: type === 'bumper' ? colors[index] : colors[2], start: clock });
-    }
+  function award(type, id, points) {
     score += points;
     updateHud();
     emit(type, { id, points, score });
+  }
+
+  function sparkle(point, color) {
+    if (!motion.matches) sparks.push({ x: point.x, y: point.y, color, start: clock });
+  }
+
+  function lightConstellation(index) {
+    if (clock < constellationEnds) return;
+    constellation |= 1 << index;
+    if (constellation !== 7) return;
+    constellationEnds = clock + 2;
+    award('constellation', 'star-map', 500);
+    bumpers.forEach((point, starIndex) => sparkle(point, colors[starIndex]));
+    get('pinball-status').textContent = 'Constellation complete! +500';
+  }
+
+  function hit(type, id, points) {
+    if (touches.has(id)) return;
+    lights.set(id, clock + .35);
+    const index = Number(id.split('-').at(-1));
+    const point = type === 'bumper' ? bumpers[index] : type === 'target' ? targets[index] : ball;
+    sparkle(point, type === 'bumper' ? colors[index] : colors[2]);
+    award(type, id, points);
+    if (type === 'bumper') lightConstellation(index);
+  }
+
+  function pullTowardBlackHole() {
+    if (clock < orbitReadyAt) return;
+    const dx = ball.x - singularity.x;
+    const dy = ball.y - singularity.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 74) return;
+    const nx = distance ? dx / distance : 1;
+    const ny = distance ? dy / distance : 0;
+    if (distance > 34) {
+      const pull = (1 - distance / 74) * 1120 * step;
+      ball.vx -= nx * pull;
+      ball.vy -= ny * pull;
+      return;
+    }
+    const tangent = Math.sign(ball.vy * nx - ball.vx * ny) || 1;
+    ball.vx = nx * 245 - ny * tangent * 445 + ball.vx * .22;
+    ball.vy = ny * 245 + nx * tangent * 445 + ball.vy * .22;
+    orbitReadyAt = clock + 1.3;
+    lights.set('orbit', clock + .7);
+    sparkle(singularity, '#ffcb79');
+    award('slingshot', 'black-hole', 175);
+    get('pinball-status').textContent = 'Black-hole slingshot! +175';
+  }
+
+  function crossWormhole() {
+    if (clock < portalsReadyAt) return;
+    const entry = portals.findIndex(({ x, y }) => Math.hypot(ball.x - x, ball.y - y) <= 12);
+    if (entry < 0) return;
+    const source = portals[entry];
+    const exit = portals[1 - entry];
+    const speed = Math.max(435, Math.min(800, Math.hypot(ball.vx, ball.vy)));
+    Object.assign(ball, { x: exit.x + exit.dx * 24, y: exit.y + exit.dy * 24, vx: exit.dx * speed, vy: exit.dy * speed });
+    trail.length = 0;
+    portalsReadyAt = clock + 1.05;
+    lights.set('wormholes', clock + .5);
+    sparkle(source, source.color);
+    sparkle(exit, exit.color);
+    award('wormhole', `portal-${entry}`, 200);
+    get('pinball-status').textContent = 'Wormhole jump! +200';
+  }
+
+  function updateSpinner() {
+    if (state !== 'live' || !spinSpeed) return;
+    const before = Math.floor(spinAngle / (2 * Math.PI));
+    spinAngle += spinSpeed * step;
+    spinSpeed = Math.max(0, spinSpeed - 13 * step);
+    if (Math.floor(spinAngle / (2 * Math.PI)) > before) {
+      lights.set('satellite', clock + .24);
+      award('spinner', 'satellite', 25);
+    }
   }
 
   // Capsules cover both the faces and the rounded ends of rails and flippers.
@@ -308,6 +395,11 @@ const numberPinball = (() => {
 
   function simulate() {
     clock += step;
+    if (constellationEnds && clock >= constellationEnds) {
+      constellationEnds = 0;
+      constellation = 0;
+    }
+    updateSpinner();
     if (bankResetAt && clock >= bankResetAt) {
       for (const target of targets) target.lit = false;
       bankResetAt = 0;
@@ -320,6 +412,7 @@ const numberPinball = (() => {
     });
     if (state !== 'live') return;
     ball.vy += 735 * step;
+    pullTowardBlackHole();
     const speed = Math.hypot(ball.vx, ball.vy);
     if (speed > speedLimit) {
       ball.vx *= speedLimit / speed;
@@ -331,7 +424,17 @@ const numberPinball = (() => {
     guardLaunchLane(previousY);
 
     for (const rail of rails) contact(...rail, 3, .82);
+    crossWormhole();
     const touching = new Set();
+    const { x: satelliteX, y: satelliteY } = satellite;
+    if (contact(satelliteX - 17, satelliteY, satelliteX + 17, satelliteY, 3, .75, 170)
+      && clock >= satelliteReadyAt) {
+      spinSpeed = Math.min(36, spinSpeed + 24);
+      satelliteReadyAt = clock + .22;
+      sparkle(satellite, '#91e7ff');
+      emit('spinnerhit', { id: 'satellite' });
+      get('pinball-status').textContent = 'Satellite spinning · +25 per turn';
+    }
     bumpers.forEach((bumper, index) => {
       if (!circle(bumper)) return;
       const id = `bumper-${index}`;
@@ -469,6 +572,7 @@ const numberPinball = (() => {
         disk(x, y, 1.4 + index % 3 * .35, index % 4 ? '#ffcf8055' : '#fff3c6aa');
       }
     }
+    drawOrbit();
     ctx.restore();
 
     // The chrome and light strips use the same paths as the physical rails.
@@ -498,6 +602,74 @@ const numberPinball = (() => {
     for (let y = 170; y < 500; y += 29) {
       const energy = !motion.matches && state === 'live' && (Math.floor(clock * 14 - y / 29) % 5 + 5) % 5 === 0;
       line([[330, y], [336, y - 6], [342, y]], energy ? '#ffc66c' : '#5fa6cf83', 2.3);
+    }
+  }
+
+  function drawOrbit() {
+    const on = lit('orbit');
+    const { x, y } = singularity;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(motion.matches ? 0 : Math.sin(clock * 1.3) * .045);
+    ctx.globalAlpha = on ? .95 : .47;
+    if (!sprite('orbit', -102, -52, 204, 104)) {
+      halo(0, 0, 80, 23, -.32, '#ffaf68', on ? 4 : 2);
+    }
+    ctx.restore();
+    if (on) halo(x, y, 66, 30, -.33, '#ffe2a780', 2);
+  }
+
+  function drawFeatures() {
+    const livePortals = lit('wormholes');
+    for (const [index, portal] of portals.entries()) {
+      const { x, y, color } = portal;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(motion.matches ? 0 : clock * (index ? -.8 : .8));
+      if (!sprite(portal.sprite, -22, -22, 44, 44)) {
+        disk(0, 0, 20, '#10132b');
+        halo(0, 0, 19, 19, 0, color, 4);
+        star(0, 0, 9, color);
+      }
+      ctx.restore();
+      if (livePortals) halo(x, y, 24, 24, 0, color, 2.5);
+    }
+
+    const { x, y } = satellite;
+    const spinning = lit('satellite');
+    disk(x, y, 10, '#0b1530');
+    halo(x, y, 9, 9, 0, spinning ? '#fff4a8' : '#63bfc9', 2);
+    ctx.save();
+    ctx.translate(x, y);
+    if (!motion.matches) ctx.scale(1, Math.max(.23, Math.abs(Math.cos(spinAngle))));
+    if (!sprite('satellite', -23, -9, 46, 18)) {
+      line([[-19, 0], [19, 0]], '#66bfff', 8);
+      disk(0, 0, 5, '#ffc16e');
+    }
+    ctx.restore();
+    if (spinning) star(x + 18, y - 14, 4, '#fff7a3');
+
+    if (!constellation) return;
+    if (clock < constellationEnds) {
+      ctx.save();
+      ctx.globalAlpha = motion.matches ? .88 : Math.min(1, (constellationEnds - clock) * 1.7);
+      const outline = [...rocketConstellation, rocketConstellation[0]];
+      line(outline, '#d68c5088', 6);
+      line(outline, '#ffefa7', 1.65);
+      for (const [x, y] of rocketConstellation) star(x, y, 4.2, '#fff2ac');
+      ctx.restore();
+    }
+    for (let index = 0; index < bumpers.length; index++) {
+      const next = (index + 1) % bumpers.length;
+      if (!(constellation & (1 << index))) continue;
+      const from = bumpers[index];
+      const to = bumpers[next];
+      star(from.x, from.y - from.r - 9, 5, '#ffeda3');
+      if (constellation & (1 << next)) {
+        const path = [[from.x, from.y], [to.x, to.y]];
+        line(path, clock < constellationEnds ? '#ffe49caa' : '#9deaff77', 4);
+        line(path, '#fff7cb', 1.2);
+      }
     }
   }
 
@@ -578,6 +750,7 @@ const numberPinball = (() => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2);
     drawBackdrop();
+    drawFeatures();
     drawHardware();
     drawSparks();
     if (state !== 'live' && state !== 'ready') return;
