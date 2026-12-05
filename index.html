@@ -8,6 +8,7 @@
 <script src="game.js" defer></script>
 <script src="racers.js" defer></script>
 <script src="farm-scene.js" defer></script>
+<script src="farm-trials.js" defer></script>
 <script src="farm.js" defer></script>
 </head>
 <body>
@@ -133,6 +134,7 @@
           <h2 id="farm-milestone-title"></h2>
           <p id="farm-milestone-text"></p>
           <p id="farm-decoration-unlock" hidden></p>
+          <button class="secondary" id="farm-milestone-trial" type="button">Try a timed trial</button>
           <button class="primary" id="farm-next-table" type="button">Next table</button>
           <button class="secondary" id="farm-review" type="button" hidden>Review all tables</button>
         </div>
@@ -164,11 +166,58 @@
     <select id="farm-table-report"></select>
     <ul id="farm-facts"></ul>
     <button type="button" class="secondary" id="farm-progress-close">Back to farm</button>
+    <button type="button" class="primary" id="farm-trials-open">Trials</button>
     <button type="button" class="secondary" id="farm-reset" aria-controls="farm-reset-confirm" aria-expanded="false">Reset farm and progress</button>
     <div id="farm-reset-confirm" hidden>
-      <p>This removes every animal and clears farm mastery on this browser.</p>
+      <p>This removes every animal, clears farm mastery, and erases trial records and awards on this browser.</p>
       <button type="button" class="secondary" id="farm-reset-cancel">Cancel</button>
       <button type="button" class="secondary" id="farm-reset-apply">Erase farm and progress</button>
+    </div>
+  </dialog>
+  <dialog id="farm-trials" aria-labelledby="trials-title">
+    <header class="trials-header">
+      <button type="button" class="secondary" id="trials-close">← Farm</button>
+      <h2 id="trials-title" tabindex="-1">Timed Trials</h2>
+    </header>
+    <div class="trials-body">
+      <section id="trials-lobby">
+        <p id="trials-notice" role="status"></p>
+        <p>30 facts. Type or tap the answer to advance.</p>
+        <p class="trials-targets">Bronze ≤30s · Silver ≤24s · Gold ≤19s · Speed Trophy &lt;15s</p>
+        <div id="trials-choices"></div>
+        <div class="trials-actions">
+          <button type="button" class="primary" id="trials-start">Start trial</button>
+          <button type="button" class="secondary" id="trials-barn">Trophy Barn</button>
+        </div>
+        <p id="trials-barn-note">Earn an award to open the Trophy Barn.</p>
+      </section>
+      <section id="trials-run" hidden>
+        <div class="trials-hud"><span id="trials-progress"></span><time id="trials-time">0.000s</time></div>
+        <p id="trials-question" aria-live="polite"></p>
+        <div class="trials-input">
+          <output id="trials-answer" aria-label="Trial answer">—</output>
+          <button type="button" class="secondary" id="trials-clear">Clear</button>
+        </div>
+        <p id="trials-feedback" role="status"></p>
+        <div class="keypad" id="trials-keypad" aria-label="Trial number pad"></div>
+        <button type="button" class="secondary" id="trials-quit">End run</button>
+      </section>
+      <section id="trials-result" hidden>
+        <h3 id="trials-result-title" tabindex="-1">Run complete</h3>
+        <p id="trials-summary"></p>
+        <p id="trials-result-note"></p>
+        <div id="trials-new-awards" class="award-row"></div>
+        <div class="trials-actions">
+          <button type="button" class="primary" id="trials-again">Race the clock again</button>
+          <button type="button" class="secondary" id="trials-return">All trials</button>
+          <button type="button" class="secondary" id="trials-result-barn" hidden>Trophy Barn</button>
+        </div>
+      </section>
+      <section id="trials-collection" hidden>
+        <div class="trials-actions"><button type="button" class="secondary" id="trials-collection-back">← Trials</button></div>
+        <div id="trials-grand-display"></div>
+        <div id="trials-shelves"></div>
+      </section>
     </div>
   </dialog>
   <dialog id="tables-panel" class="battle-dialog" aria-labelledby="tables-title">

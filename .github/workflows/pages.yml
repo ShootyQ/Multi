@@ -26,17 +26,19 @@ jobs:
       - name: Stage site files
         run: |
           mkdir _site
-          cp styles.css game.js racers.js farm.js farm-scene.js earth-defense.jpg _site/
+          cp styles.css game.js racers.js farm.js farm-scene.js farm-trials.js earth-defense.jpg _site/
           # Give each release its own asset URLs so cached scripts and styles match the page.
           cp game.js "_site/game-${GITHUB_SHA}.js"
           cp racers.js "_site/racers-${GITHUB_SHA}.js"
           cp farm.js "_site/farm-${GITHUB_SHA}.js"
+          cp farm-trials.js "_site/farm-trials-${GITHUB_SHA}.js"
           cp farm-scene.js "_site/farm-scene-${GITHUB_SHA}.js"
           cp styles.css "_site/styles-${GITHUB_SHA}.css"
           sed -e "s|src=\"game.js\"|src=\"game-${GITHUB_SHA}.js\"|" \
               -e "s|src=\"racers.js\"|src=\"racers-${GITHUB_SHA}.js\"|" \
               -e "s|src=\"farm.js\"|src=\"farm-${GITHUB_SHA}.js\"|" \
               -e "s|src=\"farm-scene.js\"|src=\"farm-scene-${GITHUB_SHA}.js\"|" \
+              -e "s|src=\"farm-trials.js\"|src=\"farm-trials-${GITHUB_SHA}.js\"|" \
               -e "s|href=\"styles.css\"|href=\"styles-${GITHUB_SHA}.css\"|" \
               index.html > _site/index.html
       - uses: actions/upload-pages-artifact@v3

@@ -169,7 +169,7 @@ const multiplicationFarm = (() => {
     const now = performance.now();
     const step = now - lastTick;
     lastTick = now;
-    if (section.hidden || report.open || document.hidden) return;
+    if (section.hidden || report.open || trials.isOpen() || document.hidden) return;
     if (raid) {
       raid.remaining = Math.max(0, raid.remaining - step);
       if (!raid.remaining) finishRaid(false);
@@ -224,7 +224,7 @@ const multiplicationFarm = (() => {
   }
 
   function syncTimer() {
-    const running = mode === 'question' && !section.hidden && !report.open && !document.hidden;
+    const running = mode === 'question' && !section.hidden && !report.open && !trials.isOpen() && !document.hidden;
     const now = performance.now();
     lastTick = now;
     if (running && startedAt === undefined) {
@@ -277,6 +277,27 @@ const multiplicationFarm = (() => {
     farmScene.setDecorations([...decorations.keys()].filter(number => masteredCount(number) === numbers.length), celebrated);
   }
 
+  let milestoneTrial;
+  const trials = createFarmTrials({
+    isMastered: number => masteredCount(number) === numbers.length,
+    getBest: trial => saved.trials?.[trial],
+    saveBest(trial, result) {
+      (saved.trials ??= {})[trial] = result;
+      saveFarm();
+    },
+    onOpen() {
+      farmScene.pause();
+      syncTimer();
+    },
+    onClose() {
+      if (!section.hidden) {
+        farmScene.resume();
+        get(mode === 'milestone' ? 'farm-milestone-trial' : 'farm-progress-button').focus();
+      }
+      syncTimer();
+    },
+  });
+
   function showMilestone(clearedTable, earnedDecoration) {
     setMode('milestone');
     get('farm-milestone-title').textContent = clearedTable
@@ -290,6 +311,8 @@ const multiplicationFarm = (() => {
       farmScene.showPens();
       syncDecorations(earnedDecoration);
     }
+    milestoneTrial = clearedTable || (earnedDecoration === 12 ? 12 : 'mixed');
+    get('farm-milestone-trial').textContent = milestoneTrial === 'mixed' ? 'Try the Full Test' : `Try the ${milestoneTrial}s trial`;
     get('farm-next-table').hidden = !clearedTable;
     get('farm-review').hidden = Boolean(clearedTable);
     get('farm-milestone').hidden = false;
@@ -321,13 +344,13 @@ const multiplicationFarm = (() => {
   }
 
   function enterDigit(digit) {
-    if (activeQuestion() && !report.open && digits.length < 3) {
+    if (activeQuestion() && !report.open && !trials.isOpen() && digits.length < 3) {
       setDigits(digits + digit);
     }
   }
 
   function checkAnswer() {
-    if (!activeQuestion() || !digits || report.open) return;
+    if (!activeQuestion() || !digits || report.open || trials.isOpen()) return;
     if (raid) {
       answerRaid();
       return;
@@ -424,6 +447,11 @@ const multiplicationFarm = (() => {
     report.showModal();
     syncTimer();
   });
+  get('farm-milestone-trial').addEventListener('click', () => trials.open(milestoneTrial));
+  get('farm-trials-open').addEventListener('click', () => {
+    report.close();
+    trials.open(Number(reportTable.value));
+  });
   reportTable.addEventListener('change', renderReport);
   get('farm-progress-close').addEventListener('click', () => report.close());
   function showResetConfirmation(show) {
@@ -459,7 +487,7 @@ const multiplicationFarm = (() => {
   });
   document.addEventListener('visibilitychange', syncTimer);
   document.addEventListener('keydown', (event) => {
-    if (section.hidden || report.open || !activeQuestion() || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (section.hidden || report.open || trials.isOpen() || !activeQuestion() || event.ctrlKey || event.metaKey || event.altKey) return;
     if (/^[0-9]$/.test(event.key)) {
       event.preventDefault();
       if (!event.repeat) enterDigit(event.key);
@@ -478,6 +506,7 @@ const multiplicationFarm = (() => {
     pause() {
       farmScene.pause();
       if (report.open) report.close();
+      trials.close();
       syncTimer();
     },
   };

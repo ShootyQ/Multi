@@ -190,3 +190,56 @@ body.in-battle{overflow:hidden}
 #farm-decoration-unlock{color:#ffdf87;font-weight:800}
 #farm-decoration-unlock:not([hidden]){animation:farm-decoration-unlock .55s ease-out}
 @keyframes farm-decoration-unlock{50%{transform:scale(1.06);text-shadow:0 0 12px #ffd247}}
+
+#farm-trials{margin:0;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;color:#fff5e6;background:#251b1c}
+#farm-trials[open]{display:flex;flex-direction:column}
+#farm-trials::backdrop{background:#231b19}
+.trials-header{display:flex;align-items:center;gap:14px;padding:calc(8px + max(env(safe-area-inset-top,0px),var(--fullscreen-top,0px))) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:#3b2924;border-bottom:1px solid #846749}
+.trials-header h2{font-size:clamp(19px,5vw,27px)}
+.trials-body{overflow:auto;flex:1;padding:14px max(12px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.trials-body>section{width:min(100%,660px);margin:0 auto}
+#trials-lobby p,#trials-result p{margin-bottom:8px}
+.trials-targets,#trials-barn-note,#trials-result-note{font-size:14px;color:#e4cbaa}
+#trials-notice:empty{display:none}
+#trials-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+#trials-choices button{display:grid;gap:3px;place-items:center;min-height:47px;padding:5px;border-radius:8px;border:1px solid #9e784f;background:#4c3831;color:#fff1dc;font-weight:750}
+#trials-choices button[aria-pressed=true]{border-color:#ffd883;background:#795335}
+#trials-choices button:disabled{opacity:.53;cursor:default}
+#trials-choices button small{font-size:11px;color:#ffe0ad}
+#trials-choices button:last-child{grid-column:1/-1}
+.trials-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.trials-actions button:disabled{opacity:.55;cursor:default}
+#trials-run{text-align:center}
+.trials-hud{display:flex;justify-content:space-between;font-weight:800;color:#ffe1ad}
+#trials-time{font-variant-numeric:tabular-nums}
+#trials-question{font-size:clamp(40px,11vw,70px);font-weight:900;line-height:1.1;margin:12px 0 9px}
+.trials-input{display:flex;justify-content:center;gap:7px;margin:auto;width:min(100%,375px)}
+#trials-answer{flex:1;border:1px solid #a17a5d;border-radius:9px;background:#2d2323;font-size:26px;font-weight:800;min-height:42px;display:grid;place-items:center}
+#trials-feedback{min-height:1.35em;margin:5px 0;color:#ffe4c6;font-size:14px}
+#trials-keypad button{min-height:45px;background:#513b32;border-color:#a47b5c;font-size:24px}
+#trials-keypad button:active{background:#775339}
+#trials-quit{margin:12px auto}
+#trials-result-title{font-size:26px;margin:8px 0}
+#trials-grand-display,#trials-shelves section{padding:10px;border:1px solid #8c6749;background:#3c2b28;border-radius:11px;margin-bottom:8px}
+#trials-grand-display{background:#4d3428;text-align:center}
+#trials-shelves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:7px}
+#trials-shelves section h3{margin:0 0 4px}
+.award-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.award-slot{margin:0;display:grid;justify-items:center;align-content:start;gap:2px;text-align:center;color:#ffe2ac;font-size:12px}
+.award-slot canvas{display:block;width:min(100%,90px);height:auto;aspect-ratio:1}
+.award-slot.locked canvas{filter:grayscale(1);opacity:.44}
+.award-slot small{color:#e7cba8;font-size:10px}
+#trials-new-awards .award-slot:last-child:first-child,#trials-grand-display .award-slot{grid-column:1/-1}
+@media (orientation:portrait) and (min-height:600px){
+  #trials-keypad{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #trials-keypad button{min-height:clamp(49px,8dvh,69px);font-size:28px}
+  #trials-keypad button:last-child{grid-column:2}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  :fullscreen #farm-trials{--fullscreen-top:48px}
+  :-webkit-full-screen #farm-trials{--fullscreen-top:48px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #trials-question{font-size:40px;margin:3px 0}
+  #trials-quit{margin:6px auto}
+}
