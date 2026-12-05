@@ -10,6 +10,7 @@ const numberPinball = (() => {
   const radius = 7;
   const step = 1 / 240;
   const speedLimit = 1180;
+  const launcher = { left: 320, right: 352, gateY: 150 };
   const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
   const scriptUrl = document.currentScript.src;
   const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
@@ -26,7 +27,7 @@ const numberPinball = (() => {
   ];
   const rails = layout.slice(1).map(([bx, by], index) => [...layout[index], bx, by]);
   rails.push(
-    [320, 150, 320, 548], [320, 548, 352, 548],
+    [launcher.left, launcher.gateY, launcher.left, 548], [launcher.left, 548, launcher.right, 548],
     [8, 442, 61, 525], [61, 525, 144, 548],
     [320, 443, 278, 525], [278, 525, 216, 548],
   );
@@ -67,6 +68,7 @@ const numberPinball = (() => {
   let saveRemaining = 0;
   let deadline;
   let savedFlipper;
+  let gateOpenUntil = 0;
 
   function emit(type, detail = {}) {
     section.dispatchEvent(new CustomEvent('pinball:playfield', { bubbles: true, detail: { type, ...detail } }));
@@ -233,6 +235,7 @@ const numberPinball = (() => {
     bankResetAt = 0;
     for (const target of targets) target.lit = false;
     lights.clear();
+    gateOpenUntil = 0;
     sparks.length = 0;
     park();
     get('pinball-result').hidden = true;
@@ -288,6 +291,21 @@ const numberPinball = (() => {
     return true;
   }
 
+  function guardLaunchLane(previousY) {
+    if (ball.x < launcher.left || ball.x > launcher.right) return;
+    const crossing = launcher.gateY - radius - 2;
+    if (ball.vy < 0 && previousY >= crossing && ball.y <= crossing) {
+      gateOpenUntil = clock + .14;
+    } else if (ball.vy > 0 && previousY <= launcher.gateY && ball.y >= crossing) {
+      // Deflect a returning ball up and left, toward the open playfield.
+      ball.y = crossing - .02;
+      ball.vy = -Math.max(145, ball.vy * .65);
+      ball.vx = -Math.max(225, Math.abs(ball.vx));
+      gateOpenUntil = 0;
+      lights.set('launch-gate', clock + .25);
+    }
+  }
+
   function simulate() {
     clock += step;
     if (bankResetAt && clock >= bankResetAt) {
@@ -307,8 +325,10 @@ const numberPinball = (() => {
       ball.vx *= speedLimit / speed;
       ball.vy *= speedLimit / speed;
     }
+    const previousY = ball.y;
     ball.x += ball.vx * step;
     ball.y += ball.vy * step;
+    guardLaunchLane(previousY);
 
     for (const rail of rails) contact(...rail, 3, .82);
     const touching = new Set();
@@ -459,6 +479,13 @@ const numberPinball = (() => {
       line(path, '#71bdd9', 4);
       line(path, '#a8f5f9', 1.4);
     }
+    const open = clock < gateOpenUntil;
+    const gate = [[launcher.right, launcher.gateY], open ? [launcher.right - 8, launcher.gateY - 27]
+      : [launcher.left + 1, launcher.gateY]];
+    line(gate, '#10152e', 7);
+    line(gate, lit('launch-gate') ? '#fff6be' : '#ffc968', 3);
+    disk(launcher.right - 1, launcher.gateY, 3.4, '#fff0b6');
+
     const title = ctx.createLinearGradient(0, 38, 0, 74);
     title.addColorStop(0, '#fff4c0');
     title.addColorStop(.52, '#ffcf76');
@@ -563,13 +590,17 @@ const numberPinball = (() => {
       });
       ctx.restore();
     }
+    const glow = ctx.createRadialGradient(ball.x, ball.y, radius, ball.x, ball.y, radius + 10);
+    glow.addColorStop(0, '#40eaffbb');
+    glow.addColorStop(1, '#40eaff00');
+    disk(ball.x, ball.y, radius + 10, glow);
+    disk(ball.x, ball.y, radius + 1.6, '#062942');
     if (!sprite('ball', ball.x - radius, ball.y - radius, radius * 2, radius * 2)) {
-      const chrome = ctx.createRadialGradient(ball.x - 2, ball.y - 3, 0, ball.x, ball.y, radius);
-      chrome.addColorStop(0, '#fff');
-      chrome.addColorStop(.45, '#d9edff');
-      chrome.addColorStop(1, '#52739f');
-      disk(ball.x, ball.y, radius, chrome);
+      disk(ball.x, ball.y, radius, '#7deeff');
     }
+    disk(ball.x, ball.y, radius - .8, '#31e7ff74');
+    halo(ball.x, ball.y, radius - .2, radius - .2, 0, '#b9ffff', 1.9);
+    disk(ball.x - 1.9, ball.y - 2.5, 2.2, '#f3ffff');
   }
 
   function tick(now) {
