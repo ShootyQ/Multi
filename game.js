@@ -74,6 +74,7 @@ function openTables() {
   setTableOptions();
   stopMotion();
   factRacers.pause();
+  numberPinball.pause();
   tablesPanel.showModal();
 }
 
@@ -88,9 +89,13 @@ function startWithSelectedTables(event) {
     // The selection still works for this session.
   }
   tablesPanel.close();
-  startMission();
-  factRacers.reset();
-  get(get('race').hidden ? 'battle-stats' : 'race-stats').focus();
+  if (!get('pinball').hidden) {
+    numberPinball.reset();
+  } else {
+    startMission();
+    factRacers.reset();
+    get(get('race').hidden ? 'battle-stats' : 'race-stats').focus();
+  }
 }
 
 function populateKeypad(container, onDigit) {
@@ -462,10 +467,12 @@ get('replay').addEventListener('click', () => {
 });
 get('tables-button').addEventListener('click', openTables);
 get('race-tables').addEventListener('click', openTables);
+get('pinball-tables').addEventListener('click', openTables);
 get('close-tables').addEventListener('click', () => tablesPanel.close());
 tablesPanel.addEventListener('close', () => {
   startMotion();
   factRacers.resume();
+  numberPinball.resume();
 });
 get('table-picker').addEventListener('change', updateTablePicker);
 get('all-tables').addEventListener('click', () => {

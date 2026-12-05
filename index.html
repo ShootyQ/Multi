@@ -168,10 +168,17 @@
         <span>Score <strong id="pinball-score">0</strong></span>
         <span>Ball <strong id="pinball-ball-count">1/3</strong></span>
       </div>
-      <button type="button" class="secondary fullscreen-toggle" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen" hidden>⛶</button>
+      <div class="battle-actions">
+        <button type="button" class="secondary" id="pinball-tables" aria-controls="tables-panel">Tables</button>
+        <button type="button" class="secondary fullscreen-toggle" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen" hidden>⛶</button>
+      </div>
     </div>
     <div class="pinball-field">
       <canvas id="pinball-table" role="img" aria-label="Space Station pinball table"></canvas>
+      <div id="pinball-prompts" aria-live="polite">
+        <span id="pinball-prompt-left"></span>
+        <span id="pinball-prompt-right" hidden></span>
+      </div>
       <div class="battle-overlay" id="pinball-result" hidden>
         <div class="battle-dialog">
           <h2>Game over</h2><p id="pinball-final"></p>
@@ -180,11 +187,18 @@
       </div>
     </div>
     <div class="pinball-controls">
-      <p id="pinball-status" role="status">Launch to start.</p>
-      <div class="pinball-buttons">
+      <p id="pinball-status" role="status">Solve the fact to launch.</p>
+      <div class="pinball-buttons" hidden>
         <button type="button" class="secondary pinball-flipper" id="pinball-left">← Left</button>
-        <button type="button" class="primary" id="pinball-launch">Launch</button>
         <button type="button" class="secondary pinball-flipper" id="pinball-right">Right →</button>
+      </div>
+      <div id="pinball-math">
+        <div class="pinball-answer-row">
+          <output id="pinball-answer" aria-label="Pinball answer">—</output>
+          <span id="pinball-countdown" hidden></span>
+          <button type="button" class="secondary" id="pinball-clear">Clear</button>
+        </div>
+        <div class="keypad" id="pinball-keypad" aria-label="Pinball number pad"></div>
       </div>
     </div>
   </section>

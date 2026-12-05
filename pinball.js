@@ -2,6 +2,8 @@ const numberPinball = (() => {
   const section = get('pinball');
   const canvas = get('pinball-table');
   const ctx = canvas.getContext('2d');
+  const prompts = get('pinball-prompts');
+  const countdown = get('pinball-countdown');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const width = 360;
   const height = 560;
@@ -47,6 +49,14 @@ const numberPinball = (() => {
   let stalled = 0;
   let clock = 0;
   let bankResetAt = 0;
+  let hasLaunched = false;
+  let questions = [];
+  let selectedForGame;
+  let previousFact;
+  let digits = '';
+  let saveRemaining = 0;
+  let deadline;
+  let savedFlipper;
 
   function emit(type, detail = {}) {
     section.dispatchEvent(new CustomEvent('pinball:playfield', { bubbles: true, detail: { type, ...detail } }));
@@ -55,7 +65,11 @@ const numberPinball = (() => {
   function updateHud() {
     get('pinball-score').textContent = score;
     get('pinball-ball-count').textContent = balls ? `${4 - balls}/3` : '0 left';
-    get('pinball-launch').disabled = state !== 'ready';
+    const math = state === 'ready' || state === 'save';
+    get('pinball-math').hidden = !math;
+    section.querySelector('.pinball-buttons').hidden = state !== 'live';
+    prompts.hidden = !math;
+    get('pinball-tables').disabled = hasLaunched && state !== 'over';
     for (const { button } of flippers) button.disabled = state !== 'live';
   }
 
@@ -88,7 +102,10 @@ const numberPinball = (() => {
   }
 
   function launch() {
-    if (state !== 'ready') return;
+    if (state !== 'ready' && state !== 'save') return;
+    const savedBall = state === 'save';
+    deadline = undefined;
+    hasLaunched = true;
     park();
     state = 'live';
     ball.vy = -1040;
@@ -96,40 +113,120 @@ const numberPinball = (() => {
     get('pinball-status').textContent = 'Flip to keep the ball in play.';
     get('pinball-stats').focus();
     updateHud();
-    emit('launch');
+    emit('launch', { savedBall });
+  }
+
+  function setDigits(value = '') {
+    digits = value;
+    get('pinball-answer').textContent = value || '—';
+  }
+
+  function factProduct(fact) {
+    return String(fact.a * fact.b);
+  }
+
+  function pickFact(excluded) {
+    const options = allFacts.filter(fact => {
+      if (!selectedForGame.has(fact.a)) return false;
+      if (!excluded) return true;
+      const a = factProduct(fact);
+      const b = factProduct(excluded);
+      return !a.startsWith(b) && !b.startsWith(a);
+    });
+    const fresh = options.filter(fact => fact !== previousFact);
+    const pool = fresh.length ? fresh : options;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function setQuestions(isSave) {
+    const first = pickFact();
+    questions = isSave ? [first, pickFact(first)] : [first];
+    previousFact = first;
+    const format = ({ a, b }) => `${a} × ${b} = ?`;
+    get('pinball-prompt-left').textContent = format(first);
+    const right = get('pinball-prompt-right');
+    right.hidden = !isSave;
+    if (isSave) right.textContent = format(questions[1]);
+    prompts.toggleAttribute('data-pair', isSave);
+    countdown.hidden = !isSave;
+    setDigits();
+  }
+
+  function setOpeningQuestion(message = 'Solve the fact to launch.') {
+    state = 'ready';
+    setQuestions(false);
+    get('pinball-status').textContent = message;
+    updateHud();
   }
 
   function drain() {
     emit('drain');
-    balls--;
     park();
+    state = 'save';
+    saveRemaining = 5000;
+    deadline = performance.now() + saveRemaining;
+    setQuestions(true);
+    countdown.textContent = '5.0s';
+    get('pinball-status').textContent = 'Ball save! Solve either fact.';
+    updateHud();
+    get('pinball-stats').focus();
+  }
+
+  function spendBall() {
+    deadline = undefined;
+    balls--;
     if (balls) {
-      state = 'ready';
-      get('pinball-status').textContent = 'Ball drained. Launch the next one.';
-      get('pinball-launch').focus();
+      setOpeningQuestion('Save time ran out. Solve to launch the next ball.');
     } else {
       state = 'over';
       get('pinball-final').textContent = `Final score · ${score.toLocaleString()}`;
       get('pinball-result').hidden = false;
       get('pinball-replay').focus();
       get('pinball-status').textContent = 'Game over.';
+      updateHud();
       emit('gameover', { score });
     }
-    updateHud();
+  }
+
+  function checkDeadline() {
+    if (state !== 'save' || deadline === undefined) return false;
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) {
+      spendBall();
+      return true;
+    }
+    countdown.textContent = `${(Math.ceil(remaining / 100) / 10).toFixed(1)}s`;
+    return false;
+  }
+
+  function enterDigit(digit) {
+    if ((state !== 'ready' && state !== 'save') || tablesPanel.open || document.hidden || checkDeadline()) return;
+    const answer = digits + digit;
+    const matched = questions.findIndex(fact => factProduct(fact) === answer);
+    if (matched >= 0) {
+      if (state === 'save') savedFlipper = { index: matched, end: clock + .55 };
+      launch();
+    } else if (questions.some(fact => factProduct(fact).startsWith(answer))) {
+      setDigits(answer);
+    } else {
+      setDigits();
+      get('pinball-status').textContent = state === 'save' ? 'Try either fact before time runs out.' : 'Try that fact again.';
+    }
   }
 
   function reset() {
     score = 0;
     balls = 3;
-    state = 'ready';
+    hasLaunched = false;
+    deadline = savedFlipper = previousFact = undefined;
+    selectedForGame = new Set(selectedTables);
     bankResetAt = 0;
     for (const target of targets) target.lit = false;
     lights.clear();
     park();
     get('pinball-result').hidden = true;
-    get('pinball-status').textContent = 'Launch to start.';
-    updateHud();
-    get('pinball-launch').focus();
+    setOpeningQuestion();
+    get('pinball-stats').focus();
   }
 
   function hit(type, id, points) {
@@ -328,13 +425,14 @@ const numberPinball = (() => {
       const polygon = edges.map(([x, y]) => [x, y]);
       line([...polygon, polygon[0]], lit(`slingshot-${index}`) ? '#fff4cc' : '#ba78ed', 7);
     });
-    for (const flip of flippers) {
+    for (const [index, flip] of flippers.entries()) {
       const tip = [flip.x + Math.cos(flip.angle) * length, flip.y + Math.sin(flip.angle) * length];
       line([[flip.x, flip.y], tip], '#23335d', 21);
-      line([[flip.x, flip.y], tip], flip.held.size ? '#b4f7ff' : '#5ecde4', 13);
+      const saveLight = savedFlipper?.index === index && clock < savedFlipper.end;
+      line([[flip.x, flip.y], tip], saveLight ? '#ffdd82' : flip.held.size ? '#b4f7ff' : '#5ecde4', 13);
       disk(flip.x, flip.y, 4, '#effcff');
     }
-    if (state !== 'over') {
+    if (state === 'live' || state === 'ready') {
       if (state === 'live' && !motion.matches) {
         trail.forEach(({ x, y }, index) => disk(x, y, (index + 2) * .8, `rgba(152,217,255,${(index + 1) * .04})`));
       }
@@ -357,11 +455,16 @@ const numberPinball = (() => {
       trail.push({ x: ball.x, y: ball.y });
       if (trail.length > 5) trail.shift();
     }
+    checkDeadline();
     draw();
     frame = requestAnimationFrame(tick);
   }
 
   function pause() {
+    if (state === 'save' && deadline !== undefined) {
+      saveRemaining = Math.max(0, deadline - performance.now());
+      deadline = undefined;
+    }
     cancelAnimationFrame(frame);
     frame = previous = undefined;
     accumulator = 0;
@@ -369,13 +472,19 @@ const numberPinball = (() => {
   }
 
   function resume() {
-    if (frame === undefined && !section.hidden && !document.hidden) frame = requestAnimationFrame(tick);
+    if (frame !== undefined || section.hidden || document.hidden || tablesPanel.open) return;
+    if (state === 'save') deadline = performance.now() + saveRemaining;
+    frame = requestAnimationFrame(tick);
   }
 
   function show() {
+    const tablesChanged = selectedForGame && (
+      selectedTables.size !== selectedForGame.size || [...selectedTables].some(table => !selectedForGame.has(table))
+    );
+    if (!selectedForGame || (!hasLaunched && tablesChanged)) reset();
     updateHud();
     draw();
-    get(state === 'over' ? 'pinball-replay' : state === 'ready' ? 'pinball-launch' : 'pinball-stats').focus();
+    get(state === 'over' ? 'pinball-replay' : 'pinball-stats').focus();
     resume();
   }
 
@@ -399,13 +508,17 @@ const numberPinball = (() => {
     });
   });
   document.addEventListener('keydown', event => {
-    if (section.hidden || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (section.hidden || tablesPanel.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if ((state === 'ready' || state === 'save') && /^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      if (!event.repeat) enterDigit(event.key);
+    } else if ((state === 'ready' || state === 'save') && event.key === 'Backspace') {
+      event.preventDefault();
+      setDigits(digits.slice(0, -1));
+    } else if (state === 'live' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       press(event.key === 'ArrowLeft' ? 0 : 1, 'arrow');
-    } else if (event.key === ' ' && state === 'ready') {
-      event.preventDefault();
-      if (!event.repeat) launch();
+
     }
   });
   document.addEventListener('keyup', event => {
@@ -413,14 +526,22 @@ const numberPinball = (() => {
   });
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
   window.addEventListener('blur', releaseAll);
-  get('pinball-launch').addEventListener('click', launch);
+  populateKeypad(get('pinball-keypad'), enterDigit);
+  get('pinball-clear').addEventListener('click', () => setDigits());
   get('pinball-replay').addEventListener('click', reset);
   new ResizeObserver(([{ contentRect }]) => {
     const density = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(contentRect.width * density);
     canvas.height = Math.round(contentRect.height * density);
+    const scale = Math.min(contentRect.width / (width + 12), contentRect.height / (height + 12));
+    const offsetX = (contentRect.width - width * scale) / 2;
+    const offsetY = (contentRect.height - height * scale) / 2;
+    prompts.style.setProperty('--pinball-prompt-top', `${offsetY + 454 * scale}px`);
+    const middle = contentRect.width / 2;
+    prompts.style.setProperty('--pinball-prompt-left', `${Math.min(offsetX + 86 * scale, middle - 58)}px`);
+    prompts.style.setProperty('--pinball-prompt-right', `${Math.max(offsetX + 258 * scale, middle + 58)}px`);
     draw();
   }).observe(canvas);
 
-  return { show, pause };
+  return { show, pause, resume, reset };
 })();
