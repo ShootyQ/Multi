@@ -130,16 +130,11 @@ body.in-battle{overflow:hidden}
 .farm-hud,.farm-controls{background:#182e27;border-color:#426a58}
 .farm-hud .secondary,.farm-controls .secondary{padding:5px 9px;background:#2e4a3d;border-color:#4b7463;color:#f2ffea}
 .farm-hud strong{font-size:clamp(13px,4vw,18px)}
-.farm-world{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto auto;align-items:center;justify-items:center;overflow:auto;background:linear-gradient(#83d0dd 0 28%,#6eab63 28% 100%);color:#142e1f;padding:5px 12px}
-.farm-horizon{font-size:clamp(25px,8dvh,74px);line-height:1;display:flex;flex-direction:column;text-align:center;gap:4px}
-.farm-horizon span+span{font-size:.35em}
-.farm-pasture{width:min(630px,100%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px;background:#6e4e33;border:2px solid #f6d5a2;border-radius:12px}
-.farm-pen{display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(23px,6dvh,58px);border-radius:5px;background:#b8d17d;border:1px dashed #618951;font-size:clamp(17px,4.8dvh,42px);line-height:1}
-.farm-pen:nth-child(even){background:#cadb93}
-.farm-pen strong{font-size:13px;padding:3px 4px;background:#eef3c6;border-radius:6px}
-.farm-pen.earned{animation:farm-earned .32s ease-out}
-@keyframes farm-earned{50%{transform:scale(1.07);background:#fff1a2}}
-.farm-herd{font-weight:800;font-size:14px;margin:4px 0}
+.farm-world{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#c2e3bf;overflow:hidden}
+#farm-scene{display:block;width:100%;height:100%;min-height:0}
+.farm-viewbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:#264739;color:#f5ffe9;font-size:13px}
+.farm-viewbar select{max-width:43%;padding:3px 6px;background:#173026;border-color:#779985}
+.farm-herd{font-weight:700}
 .farm-answer-row,.farm-practice-actions{width:min(100%,410px);display:grid;align-items:center;gap:5px;margin:auto}
 .farm-answer-row{grid-template-columns:1.3fr 1fr auto auto}
 .farm-answer-row button{padding:5px 7px}

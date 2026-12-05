@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="styles.css">
 <script src="game.js" defer></script>
 <script src="racers.js" defer></script>
+<script src="farm-scene.js" defer></script>
 <script src="farm.js" defer></script>
 </head>
 <body>
@@ -113,9 +114,12 @@
       <button class="secondary" id="farm-progress-button" type="button">Mastery</button>
     </div>
     <div class="farm-world">
-      <div class="farm-horizon" aria-hidden="true"><span>🌳 🏡 🌳</span><span>🌻 🌷 🌻</span></div>
-      <div class="farm-pasture" id="farm-pasture" aria-label="Farm animals"></div>
-      <p class="farm-herd" id="farm-herd"></p>
+      <canvas id="farm-scene" aria-label="Isometric farm" role="img"></canvas>
+      <div class="farm-viewbar">
+        <label for="farm-area">View</label>
+        <select id="farm-area"><option value="0">Pens</option></select>
+        <p class="farm-herd" id="farm-herd"></p>
+      </div>
       <div class="battle-overlay" id="farm-milestone" hidden>
         <div class="battle-dialog">
           <h2 id="farm-milestone-title"></h2>

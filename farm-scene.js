@@ -1,0 +1,296 @@
+const farmScene = (() => {
+  const canvas = get('farm-scene');
+  const context = canvas.getContext('2d');
+  const areaSelect = get('farm-area');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const species = [
+    { name: 'chicken', colors: ['#fff2d0', '#df9e54', '#b65d3d', '#918aaf', '#554759', '#eab28e'] },
+    { name: 'sheep', colors: ['#f8ebd2', '#d3c3ad', '#a4a0ae', '#e2b49f', '#85738a', '#f7d47f'] },
+    { name: 'cow', colors: ['#fff1da', '#d99157', '#c4a47c', '#756069', '#ddbdac', '#a86a4f'] },
+    { name: 'pig', colors: ['#f7a7aa', '#ffd1b8', '#d993ab', '#b98cae', '#df8c76', '#a87391'] },
+  ];
+  const penCapacity = 6;
+  const pastureCapacity = 20;
+  const penTotal = species.length * penCapacity;
+  const pens = [{ x: 1, y: 1 }, { x: 7, y: 1 }, { x: 1, y: 7 }, { x: 7, y: 7 }];
+  const pasture = { x: 1, y: 1, size: 10 };
+  let total = 0;
+  let area = 0;
+  let width = 0;
+  let height = 0;
+  let frame;
+  let running = false;
+  let transfers = [];
+  const track = new Map();
+
+  function speciesName(id) {
+    return species[id % species.length].name;
+  }
+
+  function pastureFor(earned) {
+    return earned < penTotal ? 0 : Math.floor((earned - penTotal) / pastureCapacity) + 1;
+  }
+
+  function project(x, y, z = 0) {
+    return [(x - y) * 20, (x + y) * 10 - z];
+  }
+
+  function polygon(points, color) {
+    context.fillStyle = color;
+    context.beginPath();
+    points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+    context.closePath();
+    context.fill();
+  }
+
+  function ellipse(x, y, rx, ry, color) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  function tile(x, y, w, h, color, z = 0) {
+    polygon([project(x, y, z), project(x + w, y, z), project(x + w, y + h, z), project(x, y + h, z)], color);
+  }
+
+  function block(x, y, w, h, z, colors) {
+    polygon([project(x + w, y), project(x + w, y + h), project(x + w, y + h, z), project(x + w, y, z)], colors[1]);
+    polygon([project(x, y + h), project(x + w, y + h), project(x + w, y + h, z), project(x, y + h, z)], colors[2]);
+    tile(x, y, w, h, colors[0], z);
+  }
+
+  function barn(x, y) {
+    block(x, y, 2.25, 1.6, 34, ['#eaa192', '#a84e44', '#cb6651']);
+    polygon([project(x + .73, y + 1.61), project(x + 1.55, y + 1.61), project(x + 1.55, y + 1.61, 22), project(x + .73, y + 1.61, 22)], '#693f42');
+    polygon([project(x - .13, y - .12, 34), project(x + 2.37, y - .12, 34), project(x + 2.37, y + .8, 53), project(x - .13, y + .8, 53)], '#a9433f');
+    polygon([project(x - .13, y + 1.73, 34), project(x + 2.37, y + 1.73, 34), project(x + 2.37, y + .8, 53), project(x - .13, y + .8, 53)], '#e17662');
+  }
+
+  function tree(x, y) {
+    const [px, py] = project(x, y);
+    ellipse(px + 4, py, 16, 6, '#789e60');
+    context.fillStyle = '#78504a';
+    context.fillRect(px - 3, py - 20, 6, 21);
+    ellipse(px + 4, py - 23, 14, 14, '#588452');
+    ellipse(px - 5, py - 29, 13, 14, '#78a957');
+    ellipse(px + 4, py - 35, 10, 11, '#9abf65');
+  }
+
+  function fence(x, y, endX, endY) {
+    const [ax, ay] = project(x, y);
+    const [bx, by] = project(endX, endY);
+    for (const [height, color] of [[7, '#9e683f'], [13, '#f0cc91']]) {
+      context.strokeStyle = color;
+      context.lineWidth = 3.5;
+      context.beginPath();
+      context.moveTo(ax, ay - height);
+      context.lineTo(bx, by - height);
+      context.stroke();
+    }
+    block(x - .055, y - .055, .11, .11, 17, ['#fff0bd', '#99663d', '#cf9e67']);
+  }
+
+  function animal(id, x, y, facing, step, opacity = 1, fresh = false) {
+    const type = id % species.length;
+    const color = species[type].colors[Math.floor(id / species.length) % 6];
+    const [px, py] = project(x, y);
+    const chicken = type === 0;
+    const sheep = type === 1;
+    const cow = type === 2;
+    const bodyY = chicken ? -12 : -16;
+    const bob = Math.abs(step) * 1.7;
+    context.save();
+    context.globalAlpha = opacity;
+    context.translate(px, py);
+    if (fresh) ellipse(0, -1, 21, 8, '#f8df79');
+    ellipse(0, 0, chicken ? 12 : 17, 4, '#536d465a');
+    context.scale(facing, 1);
+    context.fillStyle = chicken ? '#e2a050' : '#65474d';
+    for (const leg of chicken ? [-3, 4] : [-10, -5, 6, 11]) {
+      const dx = leg < 0 ? step : -step;
+      context.fillRect(leg + dx * 2, -9, chicken ? 2 : 3, 9 - Math.abs(dx));
+    }
+    ellipse(-3, bodyY - bob, chicken ? 11 : 14, chicken ? 8 : 10, color);
+    if (sheep) {
+      for (const [ox, oy] of [[-12, -19], [-6, -24], [1, -23], [6, -18]]) {
+        ellipse(ox, oy - bob, 6, 6, color);
+      }
+    }
+    if (cow) {
+      ellipse(-7, -19 - bob, 5, 5, '#56434b');
+      ellipse(1, -13 - bob, 3, 4, '#56434b');
+    }
+    ellipse(10, bodyY - 4 - bob, chicken ? 6 : 8, chicken ? 6 : 7, sheep ? '#695361' : color);
+    if (chicken) {
+      ellipse(-5, -12 - bob, 6, 4, '#f8ecce77');
+      ellipse(9, -23 - bob, 3, 2, '#d96754');
+      polygon([[15, -16 - bob], [20, -14 - bob], [15, -12 - bob]], '#efb85d');
+    } else {
+      ellipse(6, -25 - bob, cow ? 3 : 4, 3, cow ? '#fff0d3' : color);
+      ellipse(14, bodyY - 1 - bob, 5, 3.5, sheep ? '#8c6c6f' : '#e39492');
+      if (!sheep && !cow) ellipse(16, bodyY - 1 - bob, 1, 1, '#815160');
+    }
+    ellipse(12, bodyY - 5 - bob, 1.2, 1.3, '#352a35');
+    context.restore();
+  }
+
+  function plot(id) {
+    if (area) {
+      const slot = id % pastureCapacity;
+      return { x: 2.2 + (slot % 5) * 1.85, y: 2.2 + Math.floor(slot / 5) * 2.45 };
+    }
+    const pen = pens[id % species.length];
+    const slot = Math.floor(id / species.length) % penCapacity;
+    return { x: pen.x + 1 + slot % 3 * 1.45, y: pen.y + 1.15 + Math.floor(slot / 3) * 2.35 };
+  }
+
+  function draw(time = performance.now()) {
+    if (!width || !height) return;
+    const ratio = canvas.width / width;
+    const scale = Math.min((width - 16) / 548, (height - 10) / 328);
+    if (scale <= 0) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#e5f1cb');
+    sky.addColorStop(1, '#9bc595');
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+    context.translate(width / 2, (height - 264 * scale) / 2);
+    context.scale(scale, scale);
+    const ground = area ? 12 : 13;
+    block(0, 0, ground, ground, -10, ['#9fbf74', '#61764a', '#758951']);
+    tile(0, 0, ground, ground, '#a7c781');
+    for (let y = 0; y < ground; y++) {
+      for (let x = 0; x < ground; x++) {
+        if ((x * 7 + y * 3) % 5 === 0) tile(x, y, 1, 1, '#b3ce88');
+      }
+    }
+    if (!area) {
+      tile(0, 6, 13, 1, '#dfce9d');
+      tile(6, 0, 1, 13, '#dfce9d');
+      tile(0, 12, 13, 1, '#dfce9d');
+    }
+
+    const objects = [];
+    const add = (x, y, paint) => objects.push({ depth: x + y, paint });
+    if (!area) {
+      add(6, .4, () => barn(4.9, -.4));
+      add(.5, .6, () => tree(.5, .6));
+      add(12.2, 12.1, () => tree(12.2, 12.1));
+    } else {
+      add(.65, .5, () => tree(.65, .5));
+      add(11.55, 11.35, () => tree(11.55, 11.35));
+    }
+    for (const { x, y, size = 5 } of area ? [pasture] : pens) {
+      tile(x, y, size, size, area ? '#b5cd83' : '#bdd18d');
+      tile(x + .3, y + .3, .62, .48, '#a5cebc');
+      for (let index = 0; index < size; index++) {
+        add(x + index, y, () => fence(x + index, y, x + index + 1, y));
+        add(x, y + index, () => fence(x, y + index, x, y + index + 1));
+        add(x + size, y + index, () => fence(x + size, y + index, x + size, y + index + 1));
+        if (area || index !== 2) {
+          add(x + index, y + size, () => fence(x + index, y + size, x + index + 1, y + size));
+        } else {
+          add(x + index, y + size, () => fence(x + index, y + size, x + index, y + size - .75));
+        }
+      }
+    }
+
+    for (const [id, born] of track) {
+      const phase = time / 1050 + id * 1.71;
+      const point = plot(id);
+      const x = point.x + (reducedMotion.matches ? 0 : Math.sin(phase) * .39);
+      const y = point.y + (reducedMotion.matches ? 0 : Math.sin(phase * .79) * .27);
+      const step = reducedMotion.matches || Math.sin(phase * .71) < -.4 ? 0 : Math.sin(time / 100 + id);
+      add(x, y, () => animal(id, x, y, Math.cos(phase) >= 0 ? 1 : -1, step, 1, !reducedMotion.matches && time - born < 850));
+    }
+
+    if (!area && !reducedMotion.matches) {
+      transfers = transfers.filter(({ started }) => time - started < 1250);
+      for (const { id, started } of transfers) {
+        const progress = Math.max(0, (time - started) / 1250);
+        const point = plot(id);
+        const pen = pens[id % species.length];
+        const approach = Math.min(1, progress / .62);
+        const x = point.x + (pen.x + 2.5 - point.x) * approach;
+        const y = point.y + (pen.y + 5.65 - point.y) * progress;
+        add(x, y, () => animal(id, x, y, -1, Math.sin(time / 75), Math.min(1, (1 - progress) * 4)));
+      }
+    }
+
+    objects.sort((first, second) => first.depth - second.depth);
+    for (const { paint } of objects) paint();
+  }
+
+  function tick(time) {
+    draw(time);
+    frame = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    running = false;
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    transfers = [];
+  }
+
+  function resume() {
+    running = true;
+    draw();
+    if (frame === undefined && !reducedMotion.matches) frame = requestAnimationFrame(tick);
+  }
+
+  function update(rewards, earned = -1) {
+    total = rewards;
+    const overflow = Math.max(0, total - penTotal);
+    const pages = Math.ceil(overflow / pastureCapacity);
+    for (let page = areaSelect.options.length; page <= pages; page++) {
+      areaSelect.add(new Option(`Pasture ${page}`, page));
+    }
+    const first = area ? (area - 1) * pastureCapacity : overflow;
+    const end = area ? Math.min(first + pastureCapacity, overflow) : total;
+    const now = performance.now();
+    for (const id of track.keys()) {
+      if (id < first || id >= end) track.delete(id);
+    }
+    for (let id = first; id < end; id++) {
+      if (!track.has(id)) track.set(id, earned >= 0 ? now : -Infinity);
+    }
+    if (!area && earned >= penTotal && !reducedMotion.matches) {
+      transfers.push({ id: earned - penTotal, started: now });
+    }
+    const count = end - first;
+    const label = area ? `Pasture ${area}` : 'Four pens';
+    const description = `${label}, ${count} animals`;
+    canvas.setAttribute('aria-label', `Isometric farm. ${description}`);
+    get('farm-herd').textContent = `${total} farm ${total === 1 ? 'animal' : 'animals'}`;
+    draw(now);
+  }
+
+  areaSelect.addEventListener('change', () => {
+    area = Number(areaSelect.value);
+    track.clear();
+    transfers = [];
+    update(total);
+  });
+
+  reducedMotion.addEventListener('change', () => {
+    if (running) {
+      pause();
+      resume();
+    }
+  });
+
+  new ResizeObserver(([{ contentRect }]) => {
+    width = contentRect.width;
+    height = contentRect.height;
+    if (!width || !height) return;
+    const density = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    draw();
+  }).observe(canvas);
+
+  return { update, resume, pause, pastureFor, speciesName };
+})();

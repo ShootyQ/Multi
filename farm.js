@@ -7,11 +7,6 @@ const multiplicationFarm = (() => {
   const goal = 5;
   const speedTarget = 5000;
   const storage = 'multiply-arcade-farm-v1';
-  const animals = [
-    ['🐔', 'chicken'], ['🐑', 'sheep'], ['🐮', 'cow'],
-    ['🐷', 'pig'], ['🦆', 'duck'], ['🐴', 'horse'],
-    ['🐐', 'goat'], ['🐰', 'rabbit'], ['🦙', 'llama'],
-  ];
   let saved = { fast: {}, rewards: 0 };
   try {
     const previous = JSON.parse(localStorage.getItem(storage));
@@ -46,24 +41,7 @@ const multiplicationFarm = (() => {
   }
 
   function renderFarm(earned = -1) {
-    const pens = animals.map(([emoji, name], index) => {
-      const count = Math.floor((saved.rewards + animals.length - 1 - index) / animals.length);
-      const pen = document.createElement('div');
-      pen.className = index === earned ? 'farm-pen earned' : 'farm-pen';
-      if (count) {
-        const animal = document.createElement('span');
-        animal.textContent = emoji;
-        animal.setAttribute('aria-hidden', 'true');
-        pen.append(animal);
-        const total = document.createElement('strong');
-        total.textContent = `×${count}`;
-        pen.append(total);
-        pen.setAttribute('aria-label', `${name}: ${count}`);
-      }
-      return pen;
-    });
-    get('farm-pasture').replaceChildren(...pens);
-    get('farm-herd').textContent = `${saved.rewards} farm ${saved.rewards === 1 ? 'animal' : 'animals'}`;
+    farmScene.update(saved.rewards, earned);
   }
 
   function syncTimer() {
@@ -141,6 +119,7 @@ const multiplicationFarm = (() => {
       renderFarm();
       startTable();
     }
+    farmScene.resume();
     syncTimer();
     if (mode !== 'milestone') get('farm-title').focus();
   }
@@ -164,7 +143,7 @@ const multiplicationFarm = (() => {
       return;
     }
 
-    const earned = saved.rewards % animals.length;
+    const earned = saved.rewards;
     saved.rewards++;
     const fast = !assisted && responseTime < speedTarget;
     if (fast) {
@@ -180,7 +159,9 @@ const multiplicationFarm = (() => {
     renderFarm(earned);
     updateProgress();
     const mastery = fast && fastCount(question) < goal ? ` · ${fastCount(question)}/5 fast` : '';
-    feedback.textContent = `${a} × ${b} = ${product}. +1 ${animals[earned][1]}${mastery}`;
+    const pasture = farmScene.pastureFor(earned);
+    const relocation = pasture ? ` · Herd member moved to Pasture ${pasture}` : '';
+    feedback.textContent = `${a} × ${b} = ${product}. +1 ${farmScene.speciesName(earned)}${mastery}${relocation}`;
     if (table && masteredCount(table) === numbers.length) {
       showMilestone(table < numbers.length ? table : 0);
     } else {
@@ -257,6 +238,7 @@ const multiplicationFarm = (() => {
   return {
     show,
     pause() {
+      farmScene.pause();
       if (report.open) report.close();
       syncTimer();
     },
