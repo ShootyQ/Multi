@@ -15,6 +15,39 @@ const multiplicationFarm = (() => {
     // Practice still works when local storage is unavailable.
   }
 
+  const firstNames = ['Poppy', 'Button', 'Peaches', 'Pickles', 'Biscuit', 'Clover', 'Pepper', 'Noodle', 'Mochi', 'Daisy', 'Pip', 'Sprout', 'Tilly', 'Maple', 'Plum', 'Waffles', 'Sunny', 'Juniper', 'Berry', 'Pudding', 'Dottie', 'Scout', 'Bean', 'Cocoa'];
+  const lastNames = ['Puddle', 'Bluebell', 'Snuggle', 'Acorn', 'Fluff', 'Tumble', 'Petal', 'Dewdrop', 'Thimble', 'Pebble', 'Marshmallow', 'Fern', 'Pumpkin', 'Doodle', 'Meadow', 'Sprinkle', 'Twinkle', 'Nibbles', 'Hopper', 'Bumble', 'Muffin', 'Toes', 'Honey', 'Whiskers'];
+
+  function saveFarm() {
+    try {
+      localStorage.setItem(storage, JSON.stringify(saved));
+    } catch {
+      // Keep the farm and mastery for the current session.
+    }
+  }
+
+  function initAnimalRecords() {
+    if (saved.animals) return;
+    saved.animals = { seed: Math.floor(Math.random() * 576), trackedSince: Date.now(), birth: {} };
+    saveFarm();
+  }
+
+  function showAnimal(id) {
+    const card = get('farm-animal-card');
+    card.hidden = id === undefined;
+    if (id === undefined) return;
+    const { seed, trackedSince, birth } = saved.animals;
+    const index = (131 * id + seed) % (firstNames.length * lastNames.length);
+    const name = `${firstNames[index % firstNames.length]} ${lastNames[Math.floor(index / firstNames.length)]}`;
+    const minutes = Math.max(0, Math.floor((Date.now() - (birth[id] ?? trackedSince)) / 60000));
+    const duration = `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    get('farm-animal-name').textContent = `${name} · ${farmScene.speciesName(id)}`;
+    get('farm-animal-age').textContent = birth[id] === undefined ? `Age tracked for ${duration}` : `${duration} old`;
+  }
+
+  farmScene.onAnimalSelect(showAnimal);
+  get('farm-animal-close').addEventListener('click', () => farmScene.clearSelection());
+
   let table;
   let question;
   let digits = '';
@@ -116,6 +149,7 @@ const multiplicationFarm = (() => {
 
   function show() {
     if (mode === undefined) {
+      initAnimalRecords();
       renderFarm();
       startTable();
     }
@@ -145,17 +179,14 @@ const multiplicationFarm = (() => {
 
     const earned = saved.rewards;
     saved.rewards++;
+    saved.animals.birth[earned] = Date.now();
     const fast = !assisted && responseTime < speedTarget;
     if (fast) {
       saved.fast[key] = Math.min(goal, fastCount(question) + 1);
     } else if (fastCount(question) < goal) {
       repeatAfter.set(key, turns + 2);
     }
-    try {
-      localStorage.setItem(storage, JSON.stringify(saved));
-    } catch {
-      // Keep the farm and mastery for the current session.
-    }
+    saveFarm();
     renderFarm(earned);
     updateProgress();
     const mastery = fast && fastCount(question) < goal ? ` · ${fastCount(question)}/5 fast` : '';

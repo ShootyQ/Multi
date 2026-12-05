@@ -21,6 +21,10 @@ const farmScene = (() => {
   let frame;
   let running = false;
   let transfers = [];
+  let selected;
+  let hitRegions = [];
+  let onSelect;
+  let questionTop;
   const track = new Map();
 
   function speciesName(id) {
@@ -148,7 +152,10 @@ const farmScene = (() => {
   function draw(time = performance.now()) {
     if (!width || !height) return;
     const ratio = canvas.width / width;
-    const scale = Math.min((width - 16) / 548, (height - 10) / 328);
+    const ground = area ? 12 : 13;
+    const questionSpace = Math.min(64, height * .38);
+    const scale = Math.min((width - 16) / 548, (height - questionSpace - 4) / 328);
+    const originY = (height - ground * 20 * scale - questionSpace) / 2;
     if (scale <= 0) return;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const sky = context.createLinearGradient(0, 0, 0, height);
@@ -156,9 +163,14 @@ const farmScene = (() => {
     sky.addColorStop(1, '#9bc595');
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
-    context.translate(width / 2, (height - 264 * scale) / 2);
+    context.translate(width / 2, originY);
     context.scale(scale, scale);
-    const ground = area ? 12 : 13;
+    const nextQuestionTop = originY + (ground * 20 + 12) * scale + 3;
+    if (questionTop !== nextQuestionTop) {
+      questionTop = nextQuestionTop;
+      canvas.parentElement.style.setProperty('--farm-question-top', `${questionTop}px`);
+    }
+    hitRegions = [];
     block(0, 0, ground, ground, -10, ['#9fbf74', '#61764a', '#758951']);
     tile(0, 0, ground, ground, '#a7c781');
     for (let y = 0; y < ground; y++) {
@@ -203,7 +215,11 @@ const farmScene = (() => {
       const x = point.x + (reducedMotion.matches ? 0 : Math.sin(phase) * .39);
       const y = point.y + (reducedMotion.matches ? 0 : Math.sin(phase * .79) * .27);
       const step = reducedMotion.matches || Math.sin(phase * .71) < -.4 ? 0 : Math.sin(time / 100 + id);
-      add(x, y, () => animal(id, x, y, Math.cos(phase) >= 0 ? 1 : -1, step, 1, !reducedMotion.matches && time - born < 850));
+      add(x, y, () => {
+        animal(id, x, y, Math.cos(phase) >= 0 ? 1 : -1, step, 1, selected === id || (!reducedMotion.matches && time - born < 850));
+        const [px, py] = project(x, y);
+        hitRegions.push({ id, x: width / 2 + px * scale, y: originY + (py - 15) * scale, rx: Math.max(9, 23 * scale), ry: Math.max(9, 19 * scale) });
+      });
     }
 
     if (!area && !reducedMotion.matches) {
@@ -260,6 +276,7 @@ const farmScene = (() => {
     if (!area && earned >= penTotal && !reducedMotion.matches) {
       transfers.push({ id: earned - penTotal, started: now });
     }
+    if (selected !== undefined && !track.has(selected)) selectAnimal();
     const count = end - first;
     const label = area ? `Pasture ${area}` : 'Four pens';
     const description = `${label}, ${count} animals`;
@@ -268,8 +285,39 @@ const farmScene = (() => {
     draw(now);
   }
 
+  function selectAnimal(id) {
+    selected = id;
+    onSelect?.(id);
+    if (!running || reducedMotion.matches) draw();
+  }
+
+  canvas.addEventListener('click', (event) => {
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const hit = hitRegions.map((region) => ({
+      id: region.id,
+      distance: Math.hypot((x - region.x) / region.rx, (y - region.y) / region.ry),
+    })).filter(({ distance }) => distance <= 1).sort((a, b) => a.distance - b.distance)[0];
+    selectAnimal(hit?.id);
+  });
+
+  canvas.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      selectAnimal();
+    } else if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key) && track.size) {
+      event.preventDefault();
+      const ids = [...track.keys()];
+      const current = ids.indexOf(selected);
+      const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1;
+      const index = current < 0 ? (direction > 0 ? 0 : ids.length - 1) : (current + direction + ids.length) % ids.length;
+      selectAnimal(ids[index]);
+    }
+  });
+
   areaSelect.addEventListener('change', () => {
     area = Number(areaSelect.value);
+    selectAnimal();
     track.clear();
     transfers = [];
     update(total);
@@ -292,5 +340,8 @@ const farmScene = (() => {
     draw();
   }).observe(canvas);
 
-  return { update, resume, pause, pastureFor, speciesName };
+  return {
+    update, resume, pause, pastureFor, speciesName, clearSelection: selectAnimal,
+    onAnimalSelect(callback) { onSelect = callback; },
+  };
 })();

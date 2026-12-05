@@ -114,7 +114,12 @@
       <button class="secondary" id="farm-progress-button" type="button">Mastery</button>
     </div>
     <div class="farm-world">
-      <canvas id="farm-scene" aria-label="Isometric farm" role="img"></canvas>
+      <canvas id="farm-scene" aria-label="Isometric farm" aria-description="Tap an animal or use the arrow keys to see its name and age." role="img" tabindex="0"></canvas>
+      <span id="farm-question" aria-live="polite"></span>
+      <div id="farm-animal-card" hidden>
+        <div id="farm-animal-details" role="status"><strong id="farm-animal-name"></strong><span id="farm-animal-age"></span></div>
+        <button type="button" id="farm-animal-close" aria-label="Close animal details">×</button>
+      </div>
       <div class="farm-viewbar">
         <label for="farm-area">View</label>
         <select id="farm-area"><option value="0">Pens</option></select>
@@ -131,7 +136,6 @@
     </div>
     <div class="battle-controls farm-controls">
       <div class="farm-answer-row">
-        <span id="farm-question" aria-live="polite"></span>
         <output id="farm-answer" aria-label="Farm answer">—</output>
         <button type="button" class="secondary" id="farm-clear">Clear</button>
         <button type="button" class="primary" id="farm-check">Check</button>

@@ -136,9 +136,14 @@ body.in-battle{overflow:hidden}
 .farm-viewbar select{max-width:43%;padding:3px 6px;background:#173026;border-color:#779985}
 .farm-herd{font-weight:700}
 .farm-answer-row,.farm-practice-actions{width:min(100%,410px);display:grid;align-items:center;gap:5px;margin:auto}
-.farm-answer-row{grid-template-columns:1.3fr 1fr auto auto}
+.farm-answer-row{grid-template-columns:1fr auto auto}
 .farm-answer-row button{padding:5px 7px}
-#farm-question{font-size:clamp(18px,5vw,29px);white-space:nowrap;font-weight:800}
+#farm-question{position:absolute;top:var(--farm-question-top,55%);left:50%;translate:-50% 0;max-width:100%;white-space:nowrap;font-size:clamp(31px,9vw,52px);line-height:1.05;font-weight:900;color:#17392d;pointer-events:none}
+#farm-animal-card{position:absolute;top:7px;left:7px;display:flex;align-items:flex-start;gap:7px;padding:5px 7px 5px 10px;background:#1b3c30;color:#f4ffeb;border:1px solid #608b68;border-radius:11px;box-shadow:0 2px 6px #283e3338}
+#farm-animal-details{display:grid;gap:1px}
+#farm-animal-name{font-size:15px}
+#farm-animal-age{font-size:12px;color:#d7f0cd}
+#farm-animal-close{background:none;color:inherit;border:0;font-size:21px;line-height:1;padding:1px 4px}
 #farm-answer{border:1px solid #719781;background:#10241b;border-radius:8px;padding:3px;font-size:20px;min-height:30px}
 #farm-feedback{font-size:13px;color:#d7f0d8;min-height:1.35em;margin:5px 0}
 .farm-practice-actions{display:flex;justify-content:space-between;margin-bottom:5px;font-size:13px}
