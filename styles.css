@@ -158,3 +158,24 @@ body.in-battle{overflow:hidden}
 
 #farm-reset,#farm-reset-apply{color:#ffd2d2;border-color:#87545e}
 #farm-reset-confirm{margin-top:9px;padding:8px;border:1px solid #87545e;border-radius:9px}
+
+.farm-answer-row,.farm-practice-actions,.farm-controls .keypad{width:min(100%,460px)}
+.farm-controls .keypad{gap:7px}
+.farm-controls .keypad button{min-height:44px;font-size:24px}
+#farm-answer,#farm-clear,#farm-check{min-height:44px}
+#farm-answer{display:grid;place-items:center}
+#farm-check{min-width:82px;padding-inline:14px;font-size:17px}
+
+@media (orientation:portrait) and (min-height:600px){
+  .farm-controls{padding-top:9px}
+  .farm-controls .keypad{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .farm-controls .keypad button{min-height:clamp(50px,8.5dvh,76px);font-size:clamp(26px,4dvh,34px)}
+  .farm-controls .keypad button:last-child{grid-column:2}
+  #farm-answer,#farm-clear,#farm-check{min-height:49px}
+}
+
+@media (orientation:landscape) and (max-height:500px){
+  .farm-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:14px;align-items:center}
+  .farm-controls .keypad{grid-column:2;grid-row:1/4}
+  #farm-question{font-size:clamp(28px,10dvh,42px)}
+}
