@@ -10,6 +10,8 @@ const numberPinball = (() => {
   const radius = 6.4;
   const step = 1 / 240;
   const speedLimit = 1180;
+  const bumperKick = 395;
+  const hitFlashDuration = .35;
   const launcher = { left: width - 40, right: width - 8, gateY: 150, exitY: 112 };
   const launchX = (launcher.left + launcher.right) / 2;
   const drainX = 204;
@@ -24,7 +26,7 @@ const numberPinball = (() => {
   const colors = ['#5ee7f8', '#ed82fa', '#ffca70'];
   const scriptUrl = document.currentScript.src;
   const revision = scriptUrl.match(/pinball-([a-f0-9]{40})\.js$/)?.[1];
-  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'flipper', 'ball', 'orbit', 'portal-blue', 'portal-pink', 'satellite'].map(name => {
+  const art = Object.fromEntries(['playfield', 'star-blue', 'star-pink', 'star-gold', 'bumper-impact', 'flipper', 'ball', 'orbit', 'portal-blue', 'portal-pink', 'satellite'].map(name => {
     const asset = new Image();
     const url = new URL(`pinball-art/${name}.webp`, scriptUrl);
     if (revision) url.searchParams.set('v', revision);
@@ -42,9 +44,9 @@ const numberPinball = (() => {
     [launcher.left, 443, 347, 521], [347, 521, drainX + 34, 548],
   );
   const bumpers = [
-    { x: 108, y: 183, r: 23, color: colors[0] },
-    { x: 304, y: 216, r: 22, color: colors[1] },
-    { x: 204, y: 297, r: 21, color: colors[2] },
+    { x: 108, y: 183, r: 23, color: colors[0], art: 'star-blue' },
+    { x: 304, y: 216, r: 22, color: colors[1], art: 'star-pink' },
+    { x: 204, y: 297, r: 21, color: colors[2], art: 'star-gold' },
   ];
   const singularity = { x: 218, y: 155 };
   const portals = [
@@ -299,7 +301,7 @@ const numberPinball = (() => {
 
   function hit(type, id, points) {
     if (touches.has(id)) return;
-    lights.set(id, clock + .35);
+    lights.set(id, clock + hitFlashDuration);
     const index = Number(id.split('-').at(-1));
     const point = type === 'bumper' ? bumpers[index] : type === 'target' ? targets[index] : ball;
     sparkle(point, type === 'bumper' ? colors[index] : colors[2]);
@@ -390,7 +392,7 @@ const numberPinball = (() => {
     const dy = ball.y - bumper.y;
     const distance = Math.hypot(dx, dy);
     if (distance >= radius + bumper.r) return false;
-    rebound(distance ? dx / distance : 0, distance ? dy / distance : -1, radius + bumper.r - distance, .86, 360);
+    rebound(distance ? dx / distance : 0, distance ? dy / distance : -1, radius + bumper.r - distance, .86, bumperKick);
     return true;
   }
 
@@ -704,21 +706,29 @@ const numberPinball = (() => {
       line(path, on ? '#fff9d8' : '#9defff', 2.5);
       disk(x, y + 14, 2.3, enabled ? '#fff2ab' : '#526181');
     });
-    bumpers.forEach(({ x, y, r, color }, index) => {
-      const on = lit(`bumper-${index}`);
+    bumpers.forEach(({ x, y, r, color, art: bumperArt }, index) => {
+      const remaining = Math.max(0, (lights.get(`bumper-${index}`) ?? 0) - clock);
+      const hit = remaining > 0;
+      const animate = hit && !motion.matches;
+      const age = 1 - remaining / hitFlashDuration;
+      const bounce = animate ? Math.sin(age * 3 * Math.PI) * (1 - age) * .14 : 0;
       disk(x, y + 3, r + 4, '#03091dbb');
-      if (on) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = motion.matches ? 0 : 12;
-        disk(x, y, r + 5, color);
-        ctx.shadowBlur = 0;
+      if (animate) {
+        ctx.save();
+        ctx.globalAlpha = (1 - age) * .85;
+        const spread = r * (1.05 + age * 1.15);
+        if (!sprite('bumper-impact', x - spread, y - spread, spread * 2, spread * 2)) {
+          halo(x, y, spread, spread, 0, color, 1.8);
+        }
+        ctx.restore();
       }
-      if (!sprite(index === 1 ? 'star-pink' : 'star-blue', x - r, y - r, r * 2, r * 2)) {
-        disk(x, y, r, '#24385b');
-        halo(x, y, r - 3, r - 3, 0, color, 3);
-        star(x, y, r * .78, '#ffd477');
+      if (hit) halo(x, y, r + 2, r + 2, 0, color, animate ? 1.4 + (1 - age) * 2.8 : 2);
+      const size = r * (1 + bounce);
+      if (!sprite(bumperArt, x - size, y - size, size * 2, size * 2)) {
+        disk(x, y, size, '#24385b');
+        halo(x, y, size - 3, size - 3, 0, color, 3);
+        star(x, y, size * .75, color);
       }
-      if (on) halo(x, y, r + 1, r + 1, 0, '#fff1b4', 2);
     });
     slings.forEach(({ edges }, index) => {
       const vertices = edges.map(([x, y]) => [x, y]);
